@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mathematically Accurate Riftbound</title>
+<meta name="claude:search" content="A Riftbound trading card game calculator site with two tools: what paying Power really costs in Energy, and the exact odds of drawing a card by each turn. Each tool shows its live working with your numbers plugged in, plus tabs explaining the mechanic, the exact formula and edge cases, and practical takeaways. Dark, rune-themed layout with shareable links.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+/* VOICE: a theorycrafter's bench: precise, calm, nothing hidden.
+   IDEA: a rune board. Energy is drawn as rune pips you can count; lost pips show the cost.
+   PICTURE: the live rune track and the odds-by-turn bars, large, beside the inputs.
+   COLOUR and TYPE: deep rift ink, teal for Energy you keep, violet for Power, red for what you lose. Barlow Condensed titles, Barlow text.
+   LAYOUT: tool tabs, then inputs | result + working, then rationale tabs below. Stacks on phones. */
+:root{color-scheme:dark;--bg:#100e18;--panel:#1a1726;--line:#2e2a40;--ink:#ece9f5;--mute:#a9a3bf;--keep:#2bd4c0;--pow:#a98bff;--loss:#ff6b7a;--keepbg:#123a37}
+:root[data-theme=light]{color-scheme:light;--bg:#f4f3f8;--panel:#ffffff;--line:#dcd8e6;--ink:#17141f;--mute:#5d576f;--keep:#08857a;--pow:#6a3fe0;--loss:#c42a3f;--keepbg:#d5f3ef}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:2px solid var(--keep);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.band{padding-bottom:0}
+.top{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,50px)}
+.intro{font-size:17px;max-width:62ch;margin:14px 0 0}
+.lede{color:var(--mute);max-width:62ch;margin:10px 0 0}
+nav.tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:22px;border-bottom:1px solid var(--line)}
+nav.tools a{padding:12px 16px;min-height:44px;color:var(--mute);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+nav.tools a[aria-current=page]{color:var(--ink);border-color:var(--keep)}
+</style>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Mathematically Accurate Riftbound</h1>
+      <p class="intro">I started this during a late-night binge of job applications and dissertation procrastination, on about 9 hours of sleep across a whole week, while crashing out over how terrible Renekton is. Why does Renekton suck? Then I thought: I'm going to solve this mathematically. Step one was finding out what Power is worth in Energy. That's the first calculator here. All errors are my own. Don't trust my math. I am overcaffeinated and sleep deprived.</p>
+      <p class="lede">Calculators that show their working. Every number below is computed from the 1v1 Core Rules, with your inputs plugged into the formula, and each tool explains why the maths is built the way it is.</p>
+    </div>
+  </div>
+  <nav class="tools" aria-label="Calculators">
+    <a href="#power" data-view="power">What Power really costs</a>
+    <a href="#draw" data-view="draw">Draw odds by turn</a>
+    <a href="#deck" data-view="deck">Deck calculator</a>
+    <a href="#cards" data-view="cards">Card list</a>
+  </nav>
+</div></header>
+
+<style>
+.tool{display:none}.tool.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.inputs{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:14px}
+.f label{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
+.f input[type=number],.f select{width:100%;margin-top:6px;padding:10px 12px;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.f input[type=range]{width:100%;margin-top:8px;accent-color:var(--keep);min-height:28px}
+.f output{font-variant-numeric:tabular-nums;color:var(--keep)}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;min-height:44px;padding-top:6px}
+.chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--keep);flex:none}
+.q{border:1px solid var(--line);background:none;border-radius:50%;width:26px;height:26px;padding:0;font-size:13px;color:var(--mute);cursor:pointer;flex:none}
+.hint{display:none;font-size:14px;color:var(--mute);margin:6px 0 0;font-weight:400}.hint.on{display:block}
+.seg{display:grid;grid-template-columns:1fr 1fr;margin-top:6px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{min-height:44px;border:0;background:var(--bg);cursor:pointer;color:var(--mute);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--keepbg);color:var(--ink)}
+.result{display:grid;gap:18px}
+.hero{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:baseline}
+.big{font:700 clamp(48px,8vw,84px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sub{color:var(--mute);max-width:52ch}
+.share{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mute)}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+</style>
+
+<style>
+.track{display:grid;gap:5px}
+.trow{display:grid;grid-template-columns:3.2em minmax(0,1fr) 4.6em;gap:10px;align-items:center;font-variant-numeric:tabular-nums;font-size:14px}
+.trow .t{color:var(--mute);white-space:nowrap}
+.pips{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
+.pip{aspect-ratio:1;max-height:22px;border-radius:50%;border:1.5px solid var(--line)}
+.pip.k{background:var(--keep);border-color:var(--keep)}
+.pip.l{border:2px solid var(--loss);background:repeating-linear-gradient(45deg,transparent 0 3px,color-mix(in srgb,var(--loss) 35%,transparent) 3px 5px)}
+.pip.p{background:var(--pow);border-color:var(--pow)}
+.trow.paid .t{color:var(--pow);font-weight:600}
+.tag{font-size:12px;padding:2px 6px;border-radius:4px;white-space:nowrap;justify-self:start}
+.tag.a{background:var(--keepbg)}.tag.b{background:color-mix(in srgb,var(--loss) 22%,transparent)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.legend span{display:inline-flex;gap:6px;align-items:center}.legend .pip{width:14px;height:14px}
+.work{border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.work summary{padding:14px 18px;cursor:pointer;font-weight:600;min-height:44px}
+.steps{margin:0;padding:0 18px 16px 40px;display:grid;gap:10px}
+.steps li{padding-left:4px}
+.eq{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--bg);border-radius:6px;padding:8px 10px;margin-top:4px;overflow-x:auto;white-space:pre}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dom h3{font-size:22px;margin:0 0 6px}
+.dom .bar .fill{background:var(--pow)}
+.live{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--keep);border-radius:10px;padding:12px 16px}
+.live b{font-variant-numeric:tabular-nums}
+</style>
+
+<main>
+<section class="tool band" id="v-power" aria-labelledby="h-power"><div class="wrap">
+  <h2 id="h-power" style="font-size:34px;margin-bottom:8px">What Power really costs, in Energy</h2>
+  <p class="sub" style="margin:0 0 18px;max-width:70ch">A card's real cost is its Energy cost plus what its Power really costs. Prices come from 30,000 simulated games and are for comparing cards you could play on the same turn, not absolute values.</p>
+  <div class="grid">
+    <form class="inputs" id="fp" onsubmit="return false">
+      <div class="f"><label>Seat <button type="button" class="q" aria-label="About seat" data-h="h-seat">?</button></label>
+        <div class="seg" data-k="seat"><button type="button" data-v="0">Going first</button><button type="button" data-v="1">Going second</button></div>
+        <p class="hint" id="h-seat">Going second you channel 3 runes on your first turn instead of 2, so you are one rune ahead until both boards hit 12.</p></div>
+      <div class="f"><label for="pt">Your turn you play it <output id="o-pt"></output></label><input type="range" id="pt" min="1" max="6" step="1"></div>
+      <div class="f"><label for="pe">Energy cost</label><input type="number" id="pe" min="0" max="12" step="1"></div>
+      <div class="f"><label for="pp">Power cost <output id="o-pp"></output> <button type="button" class="q" aria-label="About Power" data-h="h-pp">?</button></label><input type="range" id="pp" min="0" max="4" step="1">
+        <p class="hint" id="h-pp">Each Power recycles one rune. You exhaust it for Energy first, so it costs nothing this turn; you start next turn one rune short.</p></div>
+      <div class="f"><label for="pd">Runes already recycled (D) <button type="button" class="q" aria-label="About D" data-h="h-pd">?</button></label><input type="number" id="pd" min="0" max="3" step="1">
+        <p class="hint" id="h-pd">Runes you recycled earlier that aren't back yet. Each extra Power costs more than the last, so these push the price up.</p></div>
+      <div class="f"><label for="px">Game ends on your turn (X) <output id="o-px"></output> <button type="button" class="q" aria-label="About X" data-h="h-px">?</button></label><input type="range" id="px" min="6" max="9" step="1">
+        <p class="hint" id="h-px">A recycled rune postpones Energy rather than destroying it. Power only costs the turns the game doesn't last long enough to give back. 6 is a domination pace: the earliest anyone can win.</p></div>
+      <div class="f"><label>Prices for <button type="button" class="q" aria-label="About domain pair" data-h="h-pair">?</button></label>
+        <div class="seg" data-k="ap"><button type="button" data-v="0">All pairs</button><button type="button" data-v="1">My pair</button></div>
+        <div class="pair" style="margin-top:6px"><select data-k="da" aria-label="First domain"></select><select data-k="db" aria-label="Second domain"></select></div>
+        <p class="hint" id="h-pair">All pairs is the default. Pair-specific prices exist only for Power paid on turn 2; other turns use the all-pairs average either way. The pair also sets the domain check below.</p></div>
+      <div class="f"><label for="ra">Rune split <output data-split></output></label><input type="range" id="ra" data-k="ra" min="0" max="12" step="1"></div>
+      <div class="f"><label>This card's Power domain</label><div class="seg" data-k="pdom"><button type="button" data-v="0" id="pdA">A</button><button type="button" data-v="1" id="pdB">B</button></div></div>
+    </form>
+
+    <div class="result">
+      <div class="hero">
+        <div><div class="big" id="p-big"></div><div class="sub">converted cost V: what this card really costs, played now</div></div>
+        <div><div class="big" style="font-size:clamp(36px,5vw,52px);color:var(--pow)" id="p-pi"></div><div class="sub">Power tax π = V − E</div></div>
+      </div>
+      <div><p class="sub" style="margin:0 0 6px">The moment: the same for every card played on this turn, seat and pair.</p><div class="kstats" id="p-moment"></div></div>
+      <p class="sub" id="p-say" style="margin:0;color:var(--ink)"></p>
+      <div>
+        <div class="legend" aria-hidden="true"><span><i class="pip k"></i>Runes you have</span><span><i class="pip l"></i>Rune missing (recycled)</span><span><i class="pip p"></i>Recycled this turn</span></div>
+        <div class="track" id="p-track" role="img" aria-label="Runes by turn with and without the Power"></div>
+      </div>
+      <div class="live" id="p-live"></div>
+      <div class="dom">
+        <h3 id="dom-h"></h3>
+        <p class="sub" id="dom-say" style="margin:0 0 10px;color:var(--ink)"></p>
+        <div class="bars" id="dom-bars" role="img" aria-label="Chance of having enough runes of the right domain by turn"></div>
+      </div>
+      <details class="work"><summary>Show the full working</summary><ol class="steps" id="p-steps"></ol></details>
+      <div class="share"><button class="btn" type="button" data-copy>Copy link to these numbers</button><span data-copied></span></div>
+    </div>
+  </div>
+
+  <div class="pure">
+    <h3>Price of one more Power, μ, by turn</h3>
+    <p>The Energy you lose by recycling one more rune on a given turn, with D runes already missing, when the game ends on your turn 6. A card with 2 Power pays two of these in a row, going down the column. Highlighted cells are what your current card pays. "–" means too few simulated games reached that state.</p>
+    <div class="scroll"><table class="hy pt" id="mu-t"></table></div>
+  </div>
+
+  <div class="pure">
+    <h3>When the game ends</h3>
+    <p>λ is what a late turn really costs, by the turn you pay. Every extra turn the game lasts gives recycled runes time to come back, so the price roughly halves per turn. Card B is a 4 Energy, 1 Power card played on turn 2.</p>
+    <div class="scroll"><table class="hy pt" id="x-t"></table></div>
+  </div>
+
+  <div class="pure">
+    <h3>By domain pair</h3>
+    <p id="pair-p">Real cost of card B (4 Energy, 1 Power) played on turn 2, by domain pair. Calm pairs pay least for Power and Order pairs most. How often a turn uses every rune barely varies between pairs, and it isn't explained by how much Power the pair's cards carry (correlation 0.28). The cause hasn't been worked out yet.</p>
+    <div class="bars" id="pair-bars" role="img" aria-label="Card B real cost by domain pair"></div>
+  </div>
+
+  <div class="pure">
+    <h3>Odd vs even Energy cost</h3>
+    <p>The price of a card's Power when you choose when to play it: the same card in the opening hand with 0, 1 or 2 Power, the same draws. It's lower than μ, which charges the rune on a fixed turn. Going first, even costs pay about 0.2 to 0.3 more for 1 Power than the odd costs beside them, because they fill a turn exactly, so you play them on curve, early, when a rune is worth most. Going second, combinations blur the pattern.</p>
+    <div class="scroll"><table class="hy pt" id="oe-t"></table></div>
+  </div>
+
+  <div class="pure">
+    <h3>What fills a turn</h3>
+    <p>f is the share of your turns whose cards add up to exactly the runes you have. Only those turns lose anything when one rune goes missing. Two odd cards make an even total, which is why multi-card turns matter.</p>
+    <div class="scroll"><table class="hy pt" id="fill-t"></table></div>
+  </div>
+
+  <div class="pure">
+    <h3>Upper bound: if every rune is always used</h3>
+    <p>If every turn spent every rune, each recycled rune would cost 1 Energy on every turn until it came back or the game ended. That's the worst case; the simulated prices above are lower because many turns leave a rune spare.</p>
+    <p class="sub" id="pure-cap"></p>
+    <div class="scroll"><table class="hy pt" id="pure-t"></table></div>
+    <p class="sub">Each cell: Energy lost by your turn X, and the turn your board is full again. "–" means you don't have that many runes yet.</p>
+  </div>
+</div></section>
+
+<style>
+.pure{margin-top:clamp(28px,4vw,44px);max-width:860px}
+.pure h3{font-size:26px;margin-bottom:10px}.pure p{margin:0 0 12px;max-width:72ch}
+.pt td,.pt th{white-space:nowrap}.pt td.cur{background:color-mix(in srgb,var(--loss) 22%,transparent);font-weight:700}
+.pt .n{font-weight:700}.pt .w{color:var(--mute);font-size:13px}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:3.6em minmax(0,1fr) 4em;gap:10px;align-items:center;font-variant-numeric:tabular-nums;font-size:14px;min-height:30px}
+.bar .t{color:var(--mute);white-space:nowrap}
+.bar .rail{height:22px;background:var(--bg);border:1px solid var(--line);border-radius:4px;position:relative;overflow:hidden}
+.bar .fill{position:absolute;inset:0 auto 0 0;background:var(--keep);border-radius:0 4px 4px 0;transition:width .25s}
+.bar.sel .t{color:var(--ink);font-weight:700}
+.bar .v{text-align:right;font-weight:600}
+.bar .ref{position:absolute;top:0;bottom:0;width:2px;background:var(--pow)}
+.bar.sel{background:color-mix(in srgb,var(--keep) 10%,transparent);border-radius:6px}
+table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+.hy th,.hy td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+.hy th:first-child,.hy td:first-child{text-align:left}
+</style>
+
+<section class="tool band" id="v-draw" aria-labelledby="h-draw"><div class="wrap">
+  <h2 id="h-draw" style="font-size:34px;margin-bottom:18px">Draw odds by turn</h2>
+  <div class="grid">
+    <form class="inputs" id="fd" onsubmit="return false">
+      <div class="f"><label for="dn">Main deck size</label><input type="number" id="dn" min="20" max="60" step="1"></div>
+      <div class="f"><label for="dk">Copies of the card <output id="o-dk"></output> <button type="button" class="q" aria-label="About copies" data-h="h-dk">?</button></label><input type="range" id="dk" min="1" max="12" step="1">
+        <p class="hint" id="h-dk">Count every card that does the job if you want the odds of "any 2-drop" or "any removal", not just one name.</p></div>
+      <div class="f"><label for="dq">Copies you need in hand <output id="o-dq"></output></label><input type="range" id="dq" min="1" max="3" step="1"></div>
+      <div class="f"><label for="dt">Turn to show working for <output id="o-dt"></output></label><input type="range" id="dt" min="1" max="8" step="1"></div>
+      <label class="chk"><input type="checkbox" id="dm"> <span>Mulligan up to 2 other cards to find it <button type="button" class="q" aria-label="About mulligan" data-h="h-dm">?</button><span class="hint" id="h-dm">You set aside only cards that are not copies, and only while you are short. They go to the bottom of the deck, so you will not redraw them.</span></span></label>
+      <label class="chk"><input type="checkbox" id="dx"> <span>Second player draws an extra card (event test rule) <button type="button" class="q" aria-label="About test rule" data-h="h-dx">?</button><span class="hint" id="h-dx">One of the going-second perks Riot is testing at events. Leave it off for the standard Core Rules.</span></span></label>
+      <div class="f" id="dseat-wrap" hidden><label>Seat</label><div class="seg" data-k="dseat"><button type="button" data-v="0">Going first</button><button type="button" data-v="1">Going second</button></div></div>
+    </form>
+
+    <div class="result">
+      <div class="hero">
+        <div><div class="big" id="d-big"></div><div class="sub" id="d-bigsub"></div></div>
+      </div>
+      <p class="sub" id="d-say" style="margin:0;color:var(--ink)"></p>
+      <div class="bars" id="d-bars" role="img" aria-label="Chance of having the card by each turn"></div>
+      <div class="live" id="d-live"></div>
+      <details class="work"><summary>Show the full working</summary><div style="padding:0 18px 16px"><p class="sub" id="d-stepsintro"></p><div class="scroll"><table class="hy" id="d-table"></table></div><p class="sub" id="d-stepsend"></p></div></details>
+      <div class="share"><button class="btn" type="button" data-copy>Copy link to these numbers</button><span data-copied></span></div>
+    </div>
+  </div>
+</div></section>
+<style>
+.kstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kstat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kstat b{display:block;font:700 30px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.kstat span{font-size:13px;color:var(--mute)}
+.dk h3{font-size:22px;margin:22px 0 10px}
+.dt td.up{color:var(--loss);font-weight:700}.dt td.dn{color:var(--keep);font-weight:700}
+.dt td:nth-child(-n+3),.dt th:nth-child(-n+3){text-align:left}
+.box{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;margin-top:10px}
+@media(max-width:860px){.box{grid-template-columns:minmax(0,1fr)}}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;align-content:start}
+.pane h4{margin:0;font:700 19px/1.1 "Barlow Condensed",sans-serif}
+.filt{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.filt select,.filt input{width:100%;min-height:44px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.list{display:grid;gap:2px;max-height:460px;overflow-y:auto}
+.li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.li .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .mt{color:var(--mute);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pm{display:flex;gap:4px;align-items:center}
+.pm button,.add{min-width:36px;min-height:36px;border-radius:6px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:700}
+.pm button:disabled,.add:disabled{opacity:.35;cursor:default}
+.cnt{font-variant-numeric:tabular-nums;font-weight:700;min-width:1.5em;text-align:center}
+.warn{color:var(--loss);font-size:14px;margin:0}
+.dk textarea{width:100%;min-height:120px;padding:10px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+</style>
+<section class="tool band dk" id="v-deck" aria-labelledby="h-deck"><div class="wrap">
+  <h2 id="h-deck" style="font-size:34px;margin-bottom:10px">Deck calculator</h2>
+  <p class="sub" style="margin:0 0 16px">Paste your list or build it below. The page plays 2,000 quick games with your 39 cards and rune split to measure how often your turns use every rune, then prices each card's Power with that. Nothing is stored: refresh the page and the deck is gone.</p>
+  <div class="grid">
+    <form class="inputs" onsubmit="return false">
+      <div class="f"><label for="klg">Legend</label><select id="klg"></select></div>
+      <div class="f"><label>Domain pair</label><div class="pair"><select data-k="da" aria-label="First domain"></select><select data-k="db" aria-label="Second domain"></select></div></div>
+      <div class="f"><label>Seat</label><div class="seg" data-k="seat"><button type="button" data-v="0">Going first</button><button type="button" data-v="1">Going second</button></div></div>
+      <div class="f"><label for="kra">Rune split <output data-split></output></label><input type="range" id="kra" data-k="ra" min="0" max="12" step="1">
+        <button type="button" class="btn" id="ksug" style="margin-top:8px;width:100%"></button></div>
+      <div class="f"><label>Prices for</label><div class="seg" data-k="ap"><button type="button" data-v="0">All pairs</button><button type="button" data-v="1">My pair</button></div></div>
+      <div class="f"><label for="kpx">Game ends on your turn (X) <output data-x></output></label><input type="range" id="kpx" data-k="px" min="6" max="9" step="1"></div>
+    </form>
+    <div class="result">
+      <div class="hero"><div><div class="big" id="k-big">–</div><div class="sub" id="k-bigsub">Energy per Power in your deck</div></div>
+        <div><div class="big" style="font-size:clamp(36px,5vw,52px);color:var(--mute)" id="k-pool">–</div><div class="sub" id="k-poolsub">Energy per Power, pair pool</div></div></div>
+      <p class="sub" id="k-say" style="margin:0;color:var(--ink)"></p>
+      <div class="kstats" id="k-stats"></div>
+      <div><h3 style="margin-top:6px">How often your turns use every rune</h3><div class="scroll"><table class="hy" id="k-ftab"></table></div></div>
+      <div><h3 style="margin-top:6px">Energy curve</h3><div class="bars" id="k-curve" role="img" aria-label="Cards by Energy cost"></div></div>
+    </div>
+  </div>
+
+  <h3>Power tax, card by card</h3>
+  <p class="sub" style="margin:0 0 10px">Each card is played on the first turn it can come down, with no runes already recycled. Power tax = λ × [⌊P/2⌋ + (P mod 2) × f], where f is how often your next turn uses every rune: measured on your deck, or on random 39-card decks from your pair's pool with a 6/6 split, using the same quick simulation. λ belongs to the turn and seat, so only f changes. Where λ wasn't measured (late turns), both columns use the table price.</p>
+  <div class="scroll"><table class="hy dt" id="k-table"></table></div>
+  <p class="sub" id="k-tempty">Add cards to see each one's Power price.</p>
+
+  <h3>Deck box</h3>
+  <div class="box">
+    <div class="pane">
+      <h4>Find cards</h4>
+      <div class="filt">
+        <input type="search" id="bq" placeholder="Search name" aria-label="Search name">
+        <select id="bt" aria-label="Card type"><option value="">Any type</option><option>Unit</option><option>Spell</option><option>Gear</option></select>
+        <select id="bc" aria-label="Category"></select>
+        <select id="be" aria-label="Energy cost"><option value="">Any cost</option></select>
+        <select id="bp" aria-label="Power cost"><option value="">Any Power</option><option value="0">No Power</option><option value="1">1 Power</option><option value="2">2+ Power</option></select>
+      </div>
+      <p class="sub" id="b-n" style="margin:0"></p>
+      <div class="list" id="b-list"></div>
+      <details><summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Paste a deck list instead</summary>
+        <p class="sub" style="margin:6px 0">One card per line: <code>3 Card Name</code>, <code>3x Card Name</code> or just <code>Card Name</code>. Legend, rune and battlefield lines are ignored.</p>
+        <textarea id="kpaste" spellcheck="false" placeholder="3 Card Name&#10;2x Another Card"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn" type="button" id="kload">Load list</button><span class="sub" id="kmsg" role="status"></span></div>
+      </details>
+    </div>
+    <div class="pane">
+      <div class="row" style="justify-content:space-between"><h4 id="d-count">Deck 0 / 39</h4><button class="btn" type="button" id="kclear">Empty box</button></div>
+      <div id="d-warn"></div>
+      <div class="list" id="d-list"></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.cbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+.cbar .f{flex:1 1 220px}
+.cbar input[type=search]{width:100%;margin-top:6px;padding:10px 12px;min-height:44px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.ct th button{background:none;border:0;padding:0;font:inherit;font-weight:700;cursor:pointer;color:var(--ink);min-height:32px}
+.ct th[aria-sort] button::after{content:" ↕";color:var(--mute)}
+.ct th[aria-sort=ascending] button::after{content:" ↑";color:var(--keep)}
+.ct th[aria-sort=descending] button::after{content:" ↓";color:var(--keep)}
+.ct th:nth-child(-n+3),.ct td:nth-child(-n+3){text-align:left}
+.ct td.cv{font-weight:700;color:var(--keep)}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:24px;color:var(--mute);max-width:72ch}
+.imp{margin-top:18px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.imp summary{padding:14px 18px;cursor:pointer;font-weight:600;min-height:44px}
+.imp>div{padding:0 18px 18px;display:grid;gap:10px}
+.imp textarea{width:100%;min-height:140px;padding:10px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+</style>
+<section class="tool band" id="v-cards" aria-labelledby="h-cards"><div class="wrap">
+  <h2 id="h-cards" style="font-size:34px;margin-bottom:10px">Card list</h2>
+  <p class="sub" id="c-basis" style="margin:0 0 16px"></p>
+  <div class="cbar">
+    <div class="f"><label for="cq">Search name, type or domain</label><input type="search" id="cq" placeholder="e.g. Renekton, Fury, Spell"></div>
+    <div class="f" style="flex:0 1 260px"><label>Seat</label><div class="seg" data-k="seat"><button type="button" data-v="0">Going first</button><button type="button" data-v="1">Going second</button></div></div>
+  </div>
+  <div class="cbar">
+    <div class="f" style="flex:0 1 260px"><label>Domain pair</label><div class="pair"><select data-k="da" aria-label="First domain"></select><select data-k="db" aria-label="Second domain"></select></div></div>
+    <div class="f" style="flex:0 1 260px"><label for="cra">Rune split <output data-split></output></label><input type="range" id="cra" data-k="ra" min="0" max="12" step="1"></div>
+    <div class="f" style="flex:0 1 220px"><label>Prices for</label><div class="seg" data-k="ap"><button type="button" data-v="0">All pairs</button><button type="button" data-v="1">My pair</button></div></div>
+    <label class="chk" style="flex:1 1 220px"><input type="checkbox" id="cpair"> <span>Only show cards this pair can play</span></label>
+  </div>
+  <div class="scroll" id="c-wrap"><table class="hy ct" id="c-table"></table></div>
+  <div class="empty" id="c-empty">No cards loaded.</div>
+  <details class="imp" id="c-imp"><summary>Import cards</summary><div>
+    <p class="sub" style="margin:0">Paste CSV or tab-separated text with a header row. Column names can be <code>type</code> or <code>card type</code>, <code>name</code>, <code>domain</code>, <code>energy</code> or <code>energy cost</code>, <code>power</code> or <code>power cost</code>. Extra columns are ignored. Spreadsheet copy-paste works.</p>
+    <textarea id="c-text" spellcheck="false" placeholder="type,name,domain,energy,power"></textarea>
+    <div class="row"><button class="btn" type="button" id="c-load">Replace imported</button><button class="btn" type="button" id="c-add">Add to list</button><label class="btn" style="display:inline-flex;align-items:center">Upload .csv<input type="file" id="c-file" accept=".csv,.tsv,.txt" hidden></label><button class="btn" type="button" id="c-clear">Clear list</button><span class="sub" id="c-msg" role="status"></span></div>
+    <p class="sub" style="margin:0">The list already holds every legal main-deck card. Imported cards are added for this visit only; nothing is stored.</p>
+  </div></details>
+</div></section>
+</main>
+
+<style>
+.why{border-top:1px solid var(--line)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 18px}
+.tabs button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:none;cursor:pointer;font-weight:600;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--keepbg);color:var(--ink);border-color:transparent}
+.panel{display:none;max-width:72ch}.panel.on{display:block}
+.panel p,.panel li{margin:0 0 12px}.panel ul{padding-left:20px;margin:0}
+.panel h3{font-size:22px;margin:18px 0 8px}
+.tex{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+</style>
+<section class="band why" aria-labelledby="h-why"><div class="wrap">
+  <h2 id="h-why" style="font-size:32px">Why the maths works this way</h2>
+  <div class="tabs" role="tablist"><button role="tab" data-p="how">How it works</button><button role="tab" data-p="formula">Formula and edge cases</button><button role="tab" data-p="take">Takeaways</button></div>
+
+  <div data-for="power">
+    <div class="panel" data-p="how">
+      <p>Power is paid by recycling runes. Recycling costs no Energy on the turn you do it: you exhaust the rune for Energy first, then recycle it. But you start next turn one rune short, and you stay short until all 12 runes would be out anyway or the game ends.</p>
+      <p>There are two kinds of number. <b>Card numbers</b> answer "what does this card really cost?": the <b>converted cost V</b>, its Energy cost plus its <b>Power tax π</b>. <b>Moment numbers</b> are the same for every card played on that turn, in that seat and pair: <b>λ</b>, the price of falling a turn behind right now; <b>f</b>, the chance next turn uses every rune; and <b>μ</b>, what one more Power costs given what you've already recycled. So "what's the λ of this card?" isn't the right question: λ belongs to the turn. The card's equivalent is its Power tax.</p>
+      <p>You don't pay the tax this turn. You pay it on later turns, as the Energy you lose while those runes are missing. The model counts that future loss in Energy at this turn's value. So the honest phrasing is always "this card, played now, costs V". The same 4 Energy, 1 Power card has a Power tax of 2.16 on turn 2 going first, 3.60 if you've already recycled a rune, 1.17 going second, 0.80 on turn 5, and 0 on turn 6.</p>
+      <p>A missing rune only matters on turns that would have used every rune. Two recycled runes always cost the next turn a play; one only does when that turn's cards add up exactly to your runes. Most turns are close to a coin flip on that, which is why the second Power costs more than the first.</p>
+      <p>If you give only the card, the defaults are: played on the first turn it can come down, no runes already recycled, game ends on your turn 6, all pairs.</p>
+    </div>
+    <div class="panel" data-p="formula">
+      <p class="sub">Symbols: E Energy cost, P Power cost, s = 0 going first and 1 going second, t and k your turn numbers, D runes recycled and not yet back, X your turn the game ends (baseline 6).</p>
+      <h3>1. Runes in play on turn t</h3><p>You channel 2 runes a turn, plus 1 extra if you went second. A rune recycled for Power is back in your rune deck.</p>
+      <div class="tex">$$R_t = \min\left(12,\ 2t + s - D\right)$$</div>
+      <h3>2. First turn you can play a card</h3><p>A card needs runes equal to its Energy cost, arriving 2 a turn. Power recycles runes already exhausted, so it costs a rune next turn, not Energy now.</p>
+      <div class="tex">$$\tau(E,s,D) = \max\left(1,\ \left\lceil \frac{E - s + D}{2} \right\rceil\right)$$</div>
+      <h3>3. Last turn a recycled rune is missed</h3><p>Once all 12 runes would be out anyway, a recycled rune comes straight back, so Power is free.</p>
+      <div class="tex">$$T^* = \left\lfloor \frac{12 + D - s}{2} \right\rfloor$$</div>
+      <h3>4. Turns that use every rune</h3><p>A turn can be one card or several, and parities add: odd + odd = even, odd + even = odd, even + even = even. f is the share of your turns k on which the cards you play add up to exactly the runes you have, measured in simulated games.</p>
+      <div class="tex">$$f_s(k) = \Pr\left[\ \sum_{c \in S_k} E_c = R_k\ \right]$$</div>
+      <h3>5. Converted cost, rule of thumb</h3><p>2 recycled runes always cost your next turn a play; 1 does only when that turn's cards would have used every rune.</p>
+      <div class="tex">$$V(E,P,s) = E + \lambda_s(t)\left[\left\lfloor \frac{P}{2} \right\rfloor + (P \bmod 2)\, f_s(t+1)\right]$$</div>
+      <h3>6. The full version</h3><p>Each turn until all runes are out or the game ends: your best turn with every rune, minus your best turn without the recycled ones.</p>
+      <div class="tex">$$V(E,P,s) = E + \sum_{k=t+1}^{\min(T^*,\,X)} \Big[\,U_k(R_k) - U_k(R_k - P)\,\Big]$$</div>
+      <h3>7. Calibrating λ, and the Power tax</h3><p>μ is formula 6 played out in simulated games: the Energy lost by recycling one more rune on turn t with D already recycled. λ makes formula 5 match it. A card with P Power pays the marginal prices as D climbs, so each Power costs more than the last. The headline V on this page is E + π.</p>
+      <div class="tex">$$\lambda_s(t) = \frac{\mu_s(t,0)}{f_s(t+1)} \qquad\qquad \pi = \sum_{j=0}^{P-1} \mu_s(t,\,D+j)$$</div>
+      <p class="sub">The rune is actually missing on every turn up to min(T*, X), not just t + 1; λ folds the later turns in. Every option on the same turn shares the same λ and f, so comparisons on a turn are unaffected.</p>
+      <h3>How the numbers were made</h3>
+      <ul><li>Monte Carlo over the 961 legal units, spells and gear (ban list of 23 Nov 2026): 15 domain pairs × 1,000 games × both seats. Decks are 39 cards drawn at random from the pair's pool. No mulligans.</li>
+      <li>Each turn the player plays the combination of cards in hand with the most total Energy the runes allow, Power paid in the right domain, charging μ for each Power. μ is re-measured under that play until it stops changing (4 to 7 rounds).</li>
+      <li>μ = Energy deployed less, from the next turn up to your turn X, when one extra rune is recycled. Turns after X count for nothing.</li></ul>
+      <h3>Limits</h3>
+      <ul><li>Decks are random draws from each pair's pool, not real lists: no curve, no 3-ofs.</li>
+      <li>Value is Energy deployed. Board, battlefields and the opponent aren't modelled.</li>
+      <li>No champion (always available outside the 39), no legend abilities, no card draw or cost changes, no reactions on the opponent's turn (which would let you spend leftover Energy and lower the price).</li>
+      <li>Prices are for comparing options on the same turn, not absolute values. When X isn't 6, marginal prices weren't measured, so the page uses formula 5 with that X's λ and doesn't count D.</li></ul>
+    </div>
+    <div class="panel" data-p="take">
+      <ul>
+        <li><b>Headline:</b> on your turn 2 going first, game ending on your turn 6, a 4 Energy card costs 4.00 with no Power, 6.16 with 1 Power (5.17 going second), 7.60 with 1 Power and a rune already recycled, and 9.76 with 2 Power.</li>
+        <li><b>Early Power is expensive.</b> One Power on turn 1 going first costs 2.62 Energy; by turn 5 it's 0.80, and from turn 6 it's free.</li>
+        <li><b>Each extra Power costs more than the last.</b> On turn 2 going first, the second Power costs 3.60 against 2.16 for the first.</li>
+        <li><b>Going second makes Power roughly half as expensive.</b> The extra rune absorbs part of the shortfall.</li>
+        <li><b>Longer games make Power cheap.</b> A recycled rune postpones Energy rather than destroying it. Each extra turn roughly halves λ.</li>
+        <li><b>Calm pairs pay least, Order pairs most.</b> Card B costs 5.81 in Calm / Chaos and 6.52 in Body / Order going first. Why hasn't been worked out yet.</li>
+        <li><b>Even costs pay a bit more for 1 Power going first</b>, about 0.2 to 0.3 more than the odd costs beside them, because they fill a turn exactly and so get played early.</li>
+        <li><b>Colour matters by stranding, not by price.</b> Running a colour low adds little to the price (within ±0.05 Energy up to turn 4). But a card affordable in Energy and not in colour is stuck in hand on 5.2% of turns going first with a 6/6 split, and on 11.0% with an 8/4 split that doesn't match the deck.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div data-for="draw" hidden>
+    <div class="panel" data-p="how">
+      <p>In a 1v1 game both players draw 4, may mulligan up to 2 cards, and then draw 1 card every turn, including turn 1. Neither player skips a draw. So by the end of your draw on turn t you have seen 4 + t cards, plus up to 2 more if you mulliganed.</p>
+      <p>Mulliganed cards go to the bottom of your deck. That matters: they won't come back during a normal game, so a mulligan is a true extra look at fresh cards, not a reshuffle.</p>
+      <p>These odds are exact, not simulated. They come from counting every possible opening hand, so they are the same every time you load the page.</p>
+    </div>
+    <div class="panel" data-p="formula">
+      <h3>Hypergeometric draw</h3>
+      <p><code>P(x copies in n cards) = C(K, x) × C(N − K, n − x) / C(N, n)</code>, with N cards in the deck and K copies.</p>
+      <h3>With the mulligan</h3>
+      <p>Split on how many copies h are in the opening 4. If h is already enough, you keep. If not, you set aside m = min(2, 4 − h) non-copies and need the rest from <code>m + t</code> fresh cards out of the <code>N − 4</code> left, which hold <code>K − h</code> copies.</p>
+      <p><code>P = Σₕ P(h in 4) × P(at least need − h in m + t from N − 4)</code></p>
+      <h3>What is not modelled</h3>
+      <ul>
+        <li>Draw, search and Predict effects. Any of these only raise the odds.</li>
+        <li>Mulligan for curve. In a real game you also mulligan for a playable hand, which can cost you copies of this card.</li>
+        <li>Burning out (drawing from an empty deck) never happens in the turns shown.</li>
+      </ul>
+    </div>
+    <div class="panel" data-p="take"><ul id="d-take"></ul></div>
+  </div>
+
+  <div data-for="deck" hidden>
+    <div class="panel" data-p="how">
+      <p>λ, the price of a late turn, belongs to the turn and seat. What your deck changes is f: how often your turns use every rune. A single recycled rune only costs you on turns that would have used all your runes, so a deck whose turns often leave a rune spare pays less Power tax than a typical one, and a deck that fills turns exactly pays more.</p>
+      <p>The page plays 2,000 quick games with your list and rune split, measures f on each turn, and plugs it into the rule of thumb (formula 5). It also counts how often a card you could afford in Energy is stuck in hand because you lack runes of its colour.</p>
+    </div>
+    <div class="panel" data-p="formula">
+      <h3>Your deck's Power tax</h3>
+      <div class="tex">$$\pi_{\text{deck}} = \lambda_s(t)\left[\left\lfloor \frac{P}{2} \right\rfloor + (P \bmod 2)\, f^{\text{deck}}_s(t+1)\right]$$</div>
+      <p>t is the first turn the card can come down. λ comes from the simulated tables (your pair's on turn 2 if you choose "My pair"). The comparison column runs the same quick simulation on 20 random 39-card decks from your pair's pool, with a 6/6 split, so both sides are measured the same way.</p>
+      <h3>The quick simulation</h3>
+      <ul><li>Shuffle your cards and a 12-rune deck with your split. Draw 4, then 1 a turn. Channel 2 runes a turn, 3 on your first turn going second.</li>
+      <li>Each turn, play the cards with the most total Energy your runes allow, Power paid with runes of the card's domain (two-domain and colourless cards: either). Ties go to less Power.</li>
+      <li>Recycled runes go to the bottom of the rune deck. No mulligans, no card text, no champion.</li>
+      <li>Simpler than the main model: it doesn't charge μ when choosing a play, so it may play Power cards a little more eagerly.</li></ul>
+    </div>
+    <div class="panel" data-p="take">
+      <ul>
+        <li>A positive difference means your curve fills turns exactly more often than usual, so single Power costs hurt more. Odd-cost cards that pair up with your other drops are usually the cause.</li>
+        <li>Cards with 2 Power don't change between columns: two recycled runes always cost a play, whatever your curve.</li>
+        <li>If "turns with a card stuck for colour" is well above 5%, move your rune split toward the suggested one.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div data-for="cards" hidden>
+    <div class="panel" data-p="how">
+      <p>Every card on one Energy scale. The converted cost V is the card's Energy cost plus its Power tax, with the card played on the first turn it can come down, no runes already recycled, and the game ending on your turn 6 unless you change it on the Power tab.</p>
+      <p>It's the answer to "what does this card really cost?" on those defaults. Played later, the same card's Power tax is lower; see the Power tab.</p>
+    </div>
+    <div class="panel" data-p="formula">
+      <div class="tex">$$V = E + \pi, \qquad \pi = \sum_{j=0}^{P-1} \mu_s(\tau,\,j)$$</div>
+      <p>τ is the first turn with enough runes for both the Energy and the Power. Where too few simulated games reached a state (for example 2 Power on turn 1), the rule of thumb (formula 5) fills in.</p>
+      <ul><li>"Right runes on curve" is the chance you have enough runes of the card's domain that turn, from your rune split.</li>
+      <li>A two-domain card can be paid with runes of either of its domains in your pair. Cards with a domain outside your pair show "not in pair".</li></ul>
+    </div>
+    <div class="panel" data-p="take">
+      <ul>
+        <li>Cheap cards with Power cost far more than they look. Going first, a 1 Energy, 1 Power card on turn 1 converts to 3.62; a 2 Energy, 2 Power card on turn 1 to about 6.56.</li>
+        <li>Anything that first comes down on turn 6 or later pays no Power tax.</li>
+        <li>Sort by Power tax to find the cards whose Power is doing the most damage.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<style>
+footer.band{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer p{margin:0 0 8px;max-width:80ch}
+</style>
+<footer class="band"><div class="wrap">
+  <p>Rules used: Riftbound Core Rules, 1v1 duel. 39-card main deck plus your chosen champion. Draw 4, mulligan up to 2 to the bottom of the deck, channel 2 runes a turn (3 on the second player's first turn), draw 1 every turn. 12-rune rune deck. A rune can be exhausted for 1 Energy and then recycled for 1 Power of its domain in the same turn; recycled runes go to the bottom of the rune deck.</p>
+  <p>Power prices come from the project's simulations (9 Dec 2026): 30,000 games over the 961 legal units, spells and gear. They compare options on the same turn; they aren't predicted win rates.</p>
+</div></footer>
+
+<script type="application/json" id="pool">{"c":[["Seal of Strength","Gear","Body",0,1,"Ramp","Ramp",0,""],["Blood Rose","Gear","Body",1,0,"","Level / XP, Ready / Untap",0,""],["Decree of Strength","Spell","Body",1,0,"Value","Card Selection",0,""],["Determined Sentry","Unit","Body",1,0,"Control, Aggro / Tempo","Debuff, Mobility",0,""],["Flurry of Blades","Spell","Body",1,0,"Control, Aggro / Tempo","Removal, Board Wipe, Combat Trick",0,""],["Nazuman Ntofo","Gear","Body",1,0,"","Equipment",0,""],["Pillaged Armory","Gear","Body",1,0,"","Buff (Permanent), Conquer Payoff",0,""],["Punch First","Spell","Body",1,2,"Aggro / Tempo","Combat Trick, Pump (Temporary)",0,""],["Repulse","Spell","Body",1,1,"Control","Counterspell",0,""],["Sabotage","Spell","Body",1,1,"Value","Card Selection",0,""],["Unyielding Spirit","Spell","Body",1,1,"Aggro / Tempo","Combat Trick, Protection",0,""],["Warmog's Armor","Gear","Body",1,0,"","Equipment",0,""],["Ancient Henge","Gear","Body",2,1,"Ramp","Ramp",0,""],["Cannon Barrage","Spell","Body",2,1,"Control, Aggro / Tempo","Removal, Board Wipe, Combat Trick",0,""],["Challenge","Spell","Body",2,1,"Control, Aggro / Tempo","Removal, Combat Trick",0,""],["Cithria of Cloudfield","Unit","Body",2,0,"","Buff (Permanent)",0,""],["Confront","Spell","Body",2,0,"Aggro / Tempo, Value","Card Draw, Aggro, Card Advantage",0,""],["Demacian Diplomat","Unit","Body",2,0,"","Level / XP",0,""],["Disposal Order","Spell","Body",2,0,"Value","Card Draw, Card Selection, Card Advantage",0,""],["Doran's Blade","Gear","Body",2,0,"","Equipment",0,""],["Dragonsoul Sage","Unit","Body",2,0,"Ramp","Ramp",0,""],["Gemhand Hunter","Unit","Body",2,0,"","Buff (Permanent), Level / XP",0,""],["Grim Resolve","Spell","Body",2,0,"Aggro / Tempo","Combat Trick, Pump (Temporary), Level / XP",0,""],["Guttural Roar","Spell","Body",2,0,"Aggro / Tempo","Combat Trick, Pump (Temporary), Empower",0,""],["Here to Help","Spell","Body",2,1,"","Hidden / Ambush",0,""],["Hexdrinker","Gear","Body",2,0,"","Equipment",0,""],["Irresistible Faefolk","Unit","Body",2,0,"Control, Aggro / Tempo","Displacement, Mobility",0,""],["Legion Marauder","Unit","Body",2,0,"","Buff (Permanent), Empower",0,""],["Mobilize","Spell","Body",2,0,"Value, Ramp","Ramp, Card Draw, Card Advantage",0,""],["Noxian Demolitionist","Unit","Body",2,0,"Control","Gear Removal, Conquer Payoff",0,""],["Overloaded Traveler","Unit","Body",2,0,"","Buff (Permanent)",0,""],["Petricite Monument","Gear","Body",2,0,"","Protection",0,""],["Pit Rookie","Unit","Body",2,0,"","Buff (Permanent)",0,""],["Portable Portal","Gear","Body",2,0,"Aggro / Tempo","Mobility, Aggro, Ready / Untap",0,""],["Sea Monkey","Unit","Body",2,0,"","Buff (Permanent), Sacrifice",0,""],["Show of Strength","Spell","Body",2,1,"Value","Card Draw, Card Advantage",0,""],["Sneaky Zeebles","Unit","Body",2,0,"Ramp","Ramp, Conquer Payoff",0,""],["Stare Down","Spell","Body",2,0,"Control","Displacement, Level / XP",0,""],["Staunch Survivor","Unit","Body",2,1,"Aggro / Tempo","Protection, Aggro",0,""],["Veteran Poro","Unit","Body",2,0,"","Equipment",0,""],["Wallop","Spell","Body",2,0,"","Buff (Permanent), Sacrifice, Ready / Untap",0,""],["Arena Bar","Gear","Body",3,0,"","Buff (Permanent)",0,""],["Boneshiver","Gear","Body",3,0,"","Equipment",0,""],["Brutal Hunter","Unit","Body",3,1,"Aggro / Tempo","Buff (Permanent), Mobility, Aggro, Empower",0,""],["Buhru Captain","Unit","Body",3,1,"Value","Card Draw, Buff (Permanent), Card Advantage",0,""],["Call to Battle","Spell","Body",3,0,"Aggro / Tempo","Mobility",0,""],["Crackshot Corsair","Unit","Body",3,0,"Control","Removal",0,""],["Crowd Favorite","Unit","Body",3,0,"","Buff (Permanent), Level / XP",0,""],["Fiora, Peerless","Unit","Body",3,1,"","Vanilla / Stat Body",0,"Champion"],["First Mate","Unit","Body",3,0,"","Ready / Untap",0,""],["Hold 'Em","Spell","Body",3,0,"Aggro / Tempo, Ramp","Cost Reduction, Combat Trick, Pump (Temporary)",0,""],["Hunter's Machete","Gear","Body",3,0,"","Equipment",0,""],["Jagged Cutlass","Gear","Body",3,0,"","Equipment",0,""],["Kinkou Initiate","Unit","Body",3,0,"Value","Card Draw, Card Advantage",0,""],["Kraken Hunter","Unit","Body",3,2,"Aggro / Tempo","Aggro, Sacrifice, Efficient Body",0,""],["Laurent Bladekeeper","Unit","Body",3,0,"","Vanilla / Stat Body",0,""],["Lucian, Merciless","Unit","Body",3,0,"Aggro / Tempo","Aggro, Equipment, Ready / Untap",0,"Champion"],["Marching Orders","Spell","Body",3,0,"Control, Aggro / Tempo","Removal, Combat Trick, Copy / Repeat",0,""],["Mistfall","Gear","Body",3,0,"Aggro / Tempo","Buff (Permanent), Aggro, Ready / Untap",0,""],["Nidalee, Cat Form","Unit","Body",3,1,"Value","Card Draw, Hidden / Ambush, Card Advantage",0,"Champion"],["Nilah, Joyful Ascetic","Unit","Body",3,1,"Aggro / Tempo","Mobility, Aggro, Level / XP",0,"Champion"],["Pakaa Cub","Unit","Body",3,0,"","Hidden / Ambush",0,""],["Pirate's Haven","Gear","Body",3,0,"Aggro / Tempo","Pump (Temporary), Aggro, Ready / Untap",0,""],["Platewyrm Egg","Gear","Body",3,0,"Ramp","Ramp, Empower",0,""],["Rampage","Spell","Body",3,0,"Control, Aggro / Tempo","Removal, Pump (Temporary), Sacrifice",0,""],["Raving Witness","Unit","Body",3,0,"Aggro / Tempo, Value","Card Selection, Mobility",0,""],["Repair Specialist","Unit","Body",3,0,"Aggro / Tempo","Aggro",0,""],["Strike Down","Spell","Body",3,1,"Control","Removal, Equipment",0,""],["Titanic Shrine","Gear","Body",3,0,"Value","Card Draw, Card Advantage",0,""],["Akshan, Mischievous","Unit","Body",4,0,"","Equipment, Sacrifice",0,"Champion"],["Ambessa, The Wolf","Unit","Body",4,0,"","Buff (Permanent), Empower",0,"Champion"],["Baccai Witherclaw","Unit","Body",4,0,"Ramp","Ramp, Buff (Permanent), Death Trigger, Empower",0,""],["Cataclysm","Spell","Body",4,1,"Control, Aggro / Tempo","Mobility, Tax / Lock",0,""],["Catalyst of Aeons","Spell","Body",4,0,"Value, Ramp","Ramp, Card Draw, Card Advantage",0,""],["Dauntless Vanguard","Unit","Body",4,1,"","Vanilla / Stat Body",0,""],["Herald of Scales","Unit","Body",4,0,"","Vanilla / Stat Body",0,""],["Hextech Disc","Gear","Body",4,1,"Value","Token Generation, Empower, Card Advantage",0,""],["Jarvan IV, Martial Paragon","Unit","Body",4,1,"Ramp","Ramp, Conquer Payoff",0,"Champion"],["Jax, Unrelenting","Unit","Body",4,1,"Value","Card Draw, Equipment, Card Advantage",0,"Champion"],["Jayce, Hammer in Hand","Unit","Body",4,1,"Aggro / Tempo","Mobility, Aggro",0,"Champion"],["Kato the Arm","Unit","Body",4,1,"Aggro / Tempo","Mobility, Protection",0,""],["Kinkou Monk","Unit","Body",4,1,"","Buff (Permanent)",0,""],["Master Yi, Tempered","Unit","Body",4,0,"Aggro / Tempo","Mobility, Protection, Aggro, Level / XP",0,"Champion"],["Onslaught","Spell","Body",4,0,"Aggro / Tempo, Value","Pump (Temporary), Recursion, Card Advantage",0,""],["Primal Strength","Spell","Body",4,1,"Aggro / Tempo","Combat Trick, Pump (Temporary)",0,""],["Primordial Roar","Spell","Body",4,2,"Control","Removal",0,""],["Profiteer","Unit","Body",4,0,"","Empower",0,""],["Qiyana, Victorious","Unit","Body",4,1,"Value, Ramp","Ramp, Card Draw, Protection, Conquer Payoff, Card Advantage",0,"Champion"],["Spoils of War","Spell","Body",4,1,"Value, Ramp","Cost Reduction, Card Draw, Card Advantage",0,""],["Stalwart Goatherd","Unit","Body",4,0,"Control, Ramp","Cost Reduction, Gear Removal, Protection",0,""],["Tools of Empire","Gear","Body",4,0,"Aggro / Tempo","Pump (Temporary), Empower",0,""],["Towering Combatant","Unit","Body",4,0,"","Protection",0,""],["Trinity Force","Gear","Body",4,0,"","Equipment",0,""],["Wildclaw Shaman","Unit","Body",4,0,"Aggro / Tempo","Buff (Permanent), Aggro, Ready / Untap",0,""],["Wily Newtfish","Unit","Body",4,0,"Aggro / Tempo","Buff (Permanent), Mobility, Aggro, Level / XP",0,""],["Yordle Explorer","Unit","Body",4,0,"Value","Card Draw, Card Advantage",0,""],["Avalanche","Spell","Body",5,2,"Control","Removal, Board Wipe",0,""],["Carnivorous Snapvine","Unit","Body",5,2,"Control","Removal",0,""],["Combat Chef","Unit","Body",5,0,"","Equipment",0,""],["Concentrate","Spell","Body",5,0,"Value, Ramp","Cost Reduction, Card Draw, Level / XP, Card Advantage",0,""],["Dame the Despoiler","Unit","Body",5,0,"Aggro / Tempo","Pump (Temporary), Empower",0,""],["Dune Drake","Unit","Body",5,0,"","Vanilla / Stat Body",0,""],["Evelynn, Consuming","Unit","Body",5,1,"Aggro / Tempo","Pump (Temporary), Aggro, Hidden / Ambush, Ready / Untap",0,"Champion"],["Graves, Blasting Through","Unit","Body",5,1,"Control","Removal, Board Wipe",0,"Champion"],["Imposing Challenger","Unit","Body",5,0,"Control, Aggro / Tempo","Displacement, Mobility",0,""],["K'Sante, Courageous","Unit","Body",5,0,"Aggro / Tempo, Ramp","Ramp, Protection, Aggro, Hold Payoff",0,"Champion"],["Kha'Zix, Evolving Hunter","Unit","Body",5,1,"Control","Removal, Level / XP",0,"Champion"],["Miss Fortune, Captain","Unit","Body",5,1,"Aggro / Tempo","Mobility, Aggro",0,"Champion"],["Overt Operation","Spell","Body",5,2,"Aggro / Tempo","Buff (Permanent), Aggro, Ready / Untap",0,""],["Poppy, Paragon","Unit","Body",5,0,"Aggro / Tempo","Protection, Scoring, Aggro, Level / XP, Ready / Untap",0,"Champion"],["Renekton, Brute","Unit","Body",5,0,"Aggro / Tempo","Pump (Temporary), Mobility, Protection, Aggro, Empower",0,"Champion"],["Rengar, Trophy Hunter","Unit","Body",5,1,"","Hidden / Ambush",0,"Champion"],["Sett, Brawler","Unit","Body",5,1,"Aggro / Tempo","Pump (Temporary), Buff (Permanent), Conquer Payoff",0,"Champion"],["Skystrike Squadron","Unit","Body",5,0,"Ramp","Cost Reduction, Protection, Sacrifice",0,""],["Voracious Gromp","Unit","Body",5,0,"","Vanilla / Stat Body",0,""],["Yone, Blademaster","Unit","Body",5,1,"Control","Removal, Equipment, Conquer Payoff",0,"Champion"],["Arachnoid Horror","Unit","Body",6,1,"","Vanilla / Stat Body",0,""],["Armored Tusker","Unit","Body",6,1,"Control, Aggro / Tempo","Removal, Mobility, Protection",0,""],["Bilgewater Bully","Unit","Body",6,0,"Aggro / Tempo","Mobility, Aggro",0,""],["Clash of Giants","Spell","Body",6,2,"Control","Removal",0,""],["Elnuk Herd","Unit","Body",6,0,"Value","Card Selection, Hidden / Ambush",0,""],["Fretful Feline","Unit","Body",6,0,"Aggro / Tempo","Pump (Temporary)",0,""],["Gangplank, Naval","Unit","Body",6,0,"Control","Stun, Empower",0,"Champion"],["Garen, Rugged","Unit","Body",6,1,"Aggro / Tempo","Protection, Aggro",0,"Champion"],["Gentlemen's Duel","Spell","Body",6,1,"Control, Aggro / Tempo","Removal, Combat Trick, Pump (Temporary)",0,""],["Lee Sin, Centered","Unit","Body",6,0,"Aggro / Tempo","Buff (Permanent), Aggro",0,"Champion"],["Ruin Runner","Unit","Body",6,0,"","Protection",0,""],["Sivir, Ambitious","Unit","Body",6,3,"Control","Removal, Conquer Payoff",0,"Champion"],["Targonian Visionary","Unit","Body",6,0,"","Buff (Permanent), Level / XP",0,""],["Udyr, Wildman","Unit","Body",6,1,"Control, Aggro / Tempo","Removal, Stun, Mobility, Aggro, Ready / Untap",0,"Champion"],["Warwick, Hunter","Unit","Body",6,1,"Control, Aggro / Tempo","Board Wipe, Aggro",0,"Champion"],["Anivia, Primal","Unit","Body",7,2,"Control","Removal, Board Wipe",0,"Champion"],["Direwing","Unit","Body",7,0,"Aggro / Tempo","Aggro",0,""],["Fae Dragon","Unit","Body",7,1,"Value, Ramp","Ramp, Buff (Permanent), Token Generation, Card Advantage",0,""],["Jaull-Fish","Unit","Body",7,2,"Aggro / Tempo, Ramp","Cost Reduction, Aggro",0,""],["Master Yi, Honed","Unit","Body",7,1,"Aggro / Tempo","Mobility, Aggro",0,"Champion"],["Seraphic Wyvern","Unit","Body",7,0,"","Vanilla / Stat Body",0,""],["Stormclaw Ursine","Unit","Body",7,0,"Ramp","Ramp, Protection",0,""],["Wild Claw","Spell","Body",7,1,"Control, Value","Card Selection, Removal, Empower",0,""],["Bloodscent Swarm","Unit","Body",8,2,"Ramp","Cost Reduction",0,""],["Cataclysmic Duel","Spell","Body",8,3,"Control","Removal",0,""],["Deadbloom Predator","Unit","Body",8,2,"","Protection",0,""],["Gentle Gemdragon","Unit","Body",8,0,"Ramp","Ramp, Ready / Untap",0,""],["Dazzling Aurora","Gear","Body",9,2,"Value, Ramp","Cost Reduction, Card Selection",1,""],["Mountain Drake","Unit","Body",9,0,"","Vanilla",0,""],["Wrath of the Freljord","Unit","Body",9,0,"Aggro / Tempo","Protection, Aggro",0,""],["Corrupted Dragon","Unit","Body",10,2,"Control, Aggro / Tempo","Displacement, Mobility, Scoring, Aggro",0,""],["Elder Dragon","Unit","Body",12,4,"Control","Removal",0,""],["Volibear, Imposing","Unit","Body",12,2,"Aggro / Tempo, Value","Card Draw, Mobility, Protection, Card Advantage",0,"Champion"],["Bullet Time, Miss Fortune","Spell","Body / Chaos",1,0,"Control, Aggro / Tempo","Board Wipe, Combat Trick",0,"Signature"],["On the Hunt","Spell","Body / Chaos",1,2,"","Ready / Untap",0,"Signature"],["Last Caress","Spell","Body / Chaos",2,0,"","Buff (Permanent)",0,"Signature"],["Void Assault","Spell","Body / Chaos",2,1,"Control, Aggro / Tempo","Displacement, Mobility",0,"Signature"],["Showstopper, Sett","Spell","Body / Order",1,1,"Aggro / Tempo","Buff (Permanent), Mobility",0,"Signature"],["Demacian Standard","Gear","Body / Order",2,1,"Control, Aggro / Tempo","Bounce, Pump (Temporary), Hold Payoff",0,"Signature"],["Keeper's Verdict","Spell","Body / Order",2,2,"Control, Aggro / Tempo","Removal, Combat Trick",0,"Signature"],["Public Execution","Spell","Body / Order",2,1,"Control, Value","Removal, Recursion, Card Advantage",0,"Signature"],["Riposte","Spell","Body / Order",2,2,"Control, Aggro / Tempo","Counterspell, Combat Trick, Pump (Temporary)",0,"Signature"],["Decisive Strike, Garen","Spell","Body / Order",5,1,"Aggro / Tempo","Combat Trick, Pump (Temporary)",0,"Signature"],["Seal of Focus","Gear","Calm",0,1,"Ramp","Ramp",0,""],["Charm","Spell","Calm",1,1,"Control","Displacement",0,""],["Combat Experience","Spell","Calm",1,0,"Aggro / Tempo","Combat Trick, Pump (Temporary), Level / XP",0,""],["Command: Attack","Spell","Calm",1,1,"Aggro / Tempo, Value","Card Selection, Mobility",0,""],["Consult the Heavens","Spell","Calm",1,0,"Aggro / Tempo, Value","Card Selection, Combat Trick, Protection",0,""],["Crumbling Sands","Spell","Calm",1,1,"Control","Counterspell",0,""],["Decree of Focus","Spell","Calm",1,0,"Aggro / Tempo","Combat Trick, Pump (Temporary)",0,""],["Defy","Spell","Calm",1,1,"Control","Counterspell",0,""],["Doran's Shield","Gear","Calm",1,0,"","Equipment",0,""],["En Garde","Spell","Calm",1,0,"Aggro / Tempo","Combat Trick, Pump (Temporary)",0,""],["Friendship","Spell","Calm",1,0,"Aggro / Tempo","Combat Trick, Pump (Temporary)",0,""],["Hunker Down","Spell","Calm",1,0,"Control, Aggro / Tempo, Value","Card Draw, Debuff, Combat Trick, Mobility, Aggro, Ready / Untap, Card Advantage",0,""],["Hush","Spell","Calm",1,2,"Control","Counterspell",0,""],["Ki Burst","Spell","Calm",1,0,"Control, Aggro / Tempo","Stun, Combat Trick, Sacrifice",0,""],["Life from Stone","Spell","Calm",1,0,"Value, Ramp","Ramp, Card Draw, Sacrifice, Card Advantage",0,""],["Poro Snax","Gear","Calm",1,1,"Value","Card Draw, Sacrifice, Card Advantage",0,""],["Soul Sword","Gear","Calm",1,0,"","Equipment",0,""],["Steel Paws","Unit","Calm",1,0,"","Buff (Permanent), Protection, Empower",0,""],["Twilight Shroud","Spell","Calm",1,0,"Aggro / Tempo, Value","Pump (Temporary), Recursion, Protection, Card Advantage",0,""],["Apprentice Smith","Unit","Calm",2,0,"Aggro / Tempo, Value","Card Selection, Mobility",0,""],["Battle Preparations","Spell","Calm",2,0,"Aggro / Tempo, Ramp","Ramp, Combat Trick, Pump (Temporary), Ready / Untap",0,""],["Block","Spell","Calm",2,0,"Aggro / Tempo","Combat Trick, Protection, Hidden / Ambush",0,""],["Blossoming Dreamroot","Gear","Calm",2,0,"Value","Card Draw, Card Advantage",0,""],["Brutalizer","Gear","Calm",2,0,"","Equipment",0,""],["Clockwork Keeper","Unit","Calm",2,0,"Value","Card Draw, Sacrifice, Card Advantage",0,""],["Desert's Call","Spell","Calm",2,0,"Value","Token Generation, Copy / Repeat, Card Advantage",0,""],["Discipline","Spell","Calm",2,0,"Aggro / Tempo, Value","Card Draw, Combat Trick, Pump (Temporary), Card Advantage",0,""],["Double Trouble","Spell","Calm",2,0,"Value","Card Selection, Copy / Repeat",0,""],["Emperor's Divide","Spell","Calm",2,0,"Aggro / Tempo","Mobility, Hidden / Ambush",0,""],["Entrenched Boar","Unit","Calm",2,0,"Control, Aggro / Tempo","Debuff, Mobility, Aggro",0,""],["Feral Strength","Spell","Calm",2,0,"Aggro / Tempo","Combat Trick, Pump (Temporary), Copy / Repeat",0,""],["Forgotten Signpost","Gear","Calm",2,0,"Aggro / Tempo","Mobility",0,""],["Guardian Angel","Gear","Calm",2,0,"","Equipment",0,""],["Hand Hammer","Gear","Calm",2,0,"","Equipment",0,""],["Honeyfruit","Gear","Calm",2,0,"Ramp","Ramp, Level / XP",0,""],["Lonely Poro","Unit","Calm",2,0,"Value","Card Draw, Death Trigger, Card Advantage",0,""],["Mask of Foresight","Gear","Calm",2,0,"Aggro / Tempo","Pump (Temporary)",0,""],["Meditation","Spell","Calm",2,0,"Value","Card Draw, Sacrifice, Card Advantage",0,""],["Mournful Witness","Unit","Calm",2,0,"","Buff (Permanent), Empower",0,""],["Mutated Mouser","Unit","Calm",2,0,"","Protection",0,""],["Not So Fast","Spell","Calm",2,1,"Control","Counterspell",0,""],["Ol' Poro","Unit","Calm",2,0,"Control, Aggro / Tempo","Tax / Lock, Efficient Body",0,""],["Resonating Strike","Spell","Calm",2,1,"Aggro / Tempo","Combat Trick, Pump (Temporary), Mobility, Hidden / Ambush",0,""],["Rune Prison","Spell","Calm",2,1,"Control, Aggro / Tempo","Stun, Combat Trick",0,""],["Scuttle Crab","Unit","Calm",2,0,"Value","Card Draw, Hidden / Ambush, Death Trigger, Level / XP, Card Advantage",0,""],["Skyward Strike","Spell","Calm",2,1,"Control","Stun, Displacement, Level / XP",0,""],["Spirit's Refuge","Gear","Calm",2,1,"","Buff (Permanent), Protection",0,""],["Stalwart Poro","Unit","Calm",2,0,"","Protection",0,""],["Thwonk!","Spell","Calm",2,0,"Control, Aggro / Tempo","Stun, Combat Trick, Copy / Repeat",0,""],["Wuju Apprentice","Unit","Calm",2,0,"Value","Card Draw, Level / XP, Card Advantage",0,""],["Zhonya's Hourglass","Gear","Calm",2,0,"","Protection, Hidden / Ambush, Sacrifice",1,""],["Affectionate Poro","Unit","Calm",3,0,"Value","Card Draw, Card Advantage",0,""],["Allay, Eager Admirer","Unit","Calm",3,0,"","Protection",0,""],["Back Off","Spell","Calm",3,0,"Control, Aggro / Tempo, Value","Card Draw, Stun, Combat Trick, Hidden / Ambush, Card Advantage",0,""],["Caitlyn, Patrolling","Unit","Calm",3,1,"Control","Removal",0,"Champion"],["Disarming Rake","Unit","Calm",3,1,"Control","Gear Removal",0,""],["Enthusiastic Promoter","Unit","Calm",3,0,"","Buff (Permanent), Protection, Hold Payoff",0,""],["Find Your Center","Spell","Calm",3,0,"Value, Ramp","Ramp, Cost Reduction, Card Draw, Scoring, Card Advantage",0,""],["Frostcoat Mother","Unit","Calm",3,0,"Ramp","Cost Reduction, Buff (Permanent), Empower",0,""],["Heart of Dark Ice","Gear","Calm",3,1,"Aggro / Tempo","Pump (Temporary)",0,""],["Invigorating Bloom","Gear","Calm",3,0,"Aggro / Tempo, Value","Card Draw, Pump (Temporary), Card Advantage",0,""],["Iridescent Avian","Unit","Calm",3,0,"Aggro / Tempo","Pump (Temporary), Buff (Permanent)",0,""],["Janna, Savior","Unit","Calm",3,1,"Control","Displacement, Protection",0,"Champion"],["Last Stand","Spell","Calm",3,1,"","",0,""],["Legion Quartermaster","Unit","Calm",3,0,"","Sacrifice",0,""],["Mosstomper","Unit","Calm",3,1,"","Buff (Permanent), Protection, Level / XP",0,""],["Nami, Headstrong","Unit","Calm",3,0,"Control, Aggro / Tempo","Stun, Buff (Permanent), Aggro, Sacrifice, Hold Payoff, Ready / Untap",0,"Champion"],["Orianna, Exquisite","Unit","Calm",3,0,"","Protection",0,"Champion"],["Party Favors","Spell","Calm",3,0,"Value, Ramp","Ramp, Card Draw, Card Advantage",0,""],["Poro Herder","Unit","Calm",3,1,"Value","Card Draw, Buff (Permanent), Card Advantage",0,""],["Ribbon Dancer","Unit","Calm",3,0,"Aggro / Tempo","Pump (Temporary), Mobility",0,""],["Riven, Shattered","Unit","Calm",3,1,"Control","Removal, Equipment",0,"Champion"],["Royal Entourage","Unit","Calm",3,1,"","Vanilla / Stat Body",0,""],["Sanction","Spell","Calm",3,1,"","Empower",0,""],["Serene Ascetic","Unit","Calm",3,0,"","Protection, Empower",0,""],["Solari Shieldbearer","Unit","Calm",3,0,"Control","Stun",0,""],["Solari Shrine","Gear","Calm",3,0,"Value","Card Draw, Card Advantage",0,""],["Stand United","Spell","Calm",3,0,"Aggro / Tempo","Combat Trick, Pump (Temporary), Buff (Permanent), Hidden / Ambush",0,""],["Sterak's Gage","Gear","Calm",3,2,"","Equipment",0,""],["Sunlit Guardian","Unit","Calm",3,0,"","Protection",0,""],["Svellsongur","Gear","Calm",3,1,"","Equipment, Copy / Repeat",0,""],["Trevor Snoozebottom","Unit","Calm",3,0,"Value","Token Generation, Protection, Hold Payoff, Ready / Untap, Card Advantage",0,""],["Watchful Curator","Unit","Calm",3,1,"","Protection",0,""],["Wielder of Water","Unit","Calm",3,0,"","Buff (Permanent)",0,""],["Wind Wall","Spell","Calm",3,2,"Control","Counterspell",0,""],["Yuumi, Magical Cat","Unit","Calm",3,1,"","Protection",0,"Champion"],["Adaptatron","Unit","Calm",4,0,"Control","Gear Removal, Buff (Permanent), Conquer Payoff",0,""],["Ahri, Confident","Unit","Calm",4,1,"Control, Aggro / Tempo","Debuff, Pump (Temporary)",0,"Champion"],["Akali, Silent","Unit","Calm",4,1,"Aggro / Tempo","Pump (Temporary), Mobility, Protection",0,"Champion"],["Aphelios, Exalted","Unit","Calm",4,1,"Ramp","Ramp, Buff (Permanent), Equipment, Ready / Untap",0,"Champion"],["Ephemeral Ward","Gear","Calm",4,2,"","Buff (Permanent)",0,""],["Field Musicians","Unit","Calm",4,0,"Aggro / Tempo","Pump (Temporary)",0,""],["Flurry of Feathers","Spell","Calm",4,2,"Control, Aggro / Tempo, Value","Counterspell, Combat Trick, Token Generation, Protection, Card Advantage",0,""],["Frisky Hunter","Unit","Calm",4,0,"Value","Token Generation, Protection, Card Advantage",0,""],["Helm of Suppression","Gear","Calm",4,1,"Control","Tax / Lock, Empower",0,""],["Herald of Spring","Unit","Calm",4,1,"","Level / XP",0,""],["Hunting Blind","Gear","Calm",4,2,"Control","Displacement, Protection",0,""],["K'Sante, Dauntless","Unit","Calm",4,1,"","Protection",0,"Champion"],["Mystic Reversal","Spell","Calm",4,3,"","Steal / Control Change",0,""],["Navori Scout","Unit","Calm",4,0,"","Protection",0,""],["Riven, Broken Blade","Unit","Calm",4,0,"Control, Aggro / Tempo","Stun, Buff (Permanent), Aggro, Ready / Untap",1,"Champion"],["Shadow Watcher","Unit","Calm",4,1,"Aggro / Tempo","Aggro",0,""],["Sona, Harmonious","Unit","Calm",4,1,"","Ready / Untap",0,"Champion"],["Stellacorn Herder","Unit","Calm",4,0,"Aggro / Tempo, Value","Card Draw, Mobility, Card Advantage",1,""],["Stoic Ferryman","Unit","Calm",4,0,"Aggro / Tempo","Mobility, Protection",0,""],["Taric, Protector","Unit","Calm",4,1,"","Protection",0,"Champion"],["Tomb-Raider Barbara","Unit","Calm",4,0,"Control","Removal, Empower",0,""],["Tricksy Tentacles","Spell","Calm",4,1,"Aggro / Tempo","Mobility",0,""],["Wizened Elder","Unit","Calm",4,0,"","Buff (Permanent)",0,""],["Ahri, Alluring","Unit","Calm",5,1,"","Scoring, Hold Payoff",0,"Champion"],["Blitzcrank, Impassive","Unit","Calm",5,1,"Control","Displacement, Protection, Hold Payoff",0,"Champion"],["Esteemed Hierophant","Unit","Calm",5,0,"","Protection",0,""],["Irelia, Fervent","Unit","Calm",5,0,"Aggro / Tempo","Pump (Temporary), Protection, Aggro, Ready / Untap",0,"Champion"],["Ivern, Nurturer","Unit","Calm",5,1,"Value","Card Selection, Buff (Permanent), Hold Payoff",0,"Champion"],["Jax, Unmatched","Unit","Calm",5,1,"","Protection, Equipment",0,"Champion"],["Lee Sin, Ascetic","Unit","Calm",5,1,"","Buff (Permanent), Protection",0,"Champion"],["Lillia, Protector of Dreams","Unit","Calm",5,0,"Aggro / Tempo, Value","Pump (Temporary), Token Generation, Protection, Card Advantage",0,"Champion"],["Master Yi, Meditative","Unit","Calm",5,1,"","Buff (Permanent)",0,"Champion"],["Ornn, Blacksmith","Unit","Calm",5,1,"Value","Card Selection, Hold Payoff",0,"Champion"],["Pakaa Protector","Unit","Calm",5,0,"Aggro / Tempo, Value","Card Selection, Pump (Temporary), Self-Mill / Trash, Mobility",0,""],["Playful Phantom","Unit","Calm",5,0,"","Vanilla",0,""],["Reinforce","Spell","Calm",5,0,"Control, Value","Card Selection, Removal",0,""],["Sanctum Conservator","Unit","Calm",5,0,"Aggro / Tempo","Aggro, Ready / Untap",0,""],["Shen, Scourge of Shadows","Unit","Calm",5,1,"Value","Card Draw, Hold Payoff, Card Advantage",0,"Champion"],["Simian Ancestor","Unit","Calm",5,1,"Aggro / Tempo","Buff (Permanent), Aggro, Ready / Untap",0,""],["Vex, Mocking","Unit","Calm",5,1,"Control, Aggro / Tempo","Stun, Mobility, Protection",0,"Champion"],["Alpha Wildclaw","Unit","Calm",6,2,"","Protection",0,""],["Azir, Ascendant","Unit","Calm",6,1,"Aggro / Tempo","Mobility, Equipment",0,"Champion"],["Guardian of the Passage","Unit","Calm",6,0,"Value","Recursion, Hold Payoff, Card Advantage",0,""],["Leona, Zealot","Unit","Calm",6,1,"Control, Aggro / Tempo","Debuff, Scoring, Aggro",0,"Champion"],["Mageseeker Warden","Unit","Calm",6,1,"","Vanilla / Stat Body",0,""],["Monch","Unit","Calm",6,0,"Aggro / Tempo, Ramp","Cost Reduction, Aggro",0,""],["Storm Raptor","Unit","Calm",6,0,"Value","Card Draw, Protection, Death Trigger, Card Advantage",0,""],["Yasuo, Remorseful","Unit","Calm",6,2,"Control","Removal",0,"Champion"],["Zephyr Sage","Unit","Calm",6,1,"","Protection",0,""],["Astral Heron","Unit","Calm",7,0,"Ramp","Cost Reduction",0,""],["Eclipse Herald","Unit","Calm",7,1,"Control, Aggro / Tempo","Stun, Pump (Temporary), Aggro, Ready / Untap",0,""],["Heartening Soul","Unit","Calm",7,1,"Aggro / Tempo","Pump (Temporary), Ready / Untap",0,""],["Iascylla","Unit","Calm",7,1,"Control","Displacement, Hold Payoff",0,""],["Sandstone Chimera","Unit","Calm",7,2,"Ramp","Ramp",0,""],["Tasty Faefolk","Unit","Calm",7,0,"Aggro / Tempo, Value, Ramp","Ramp, Card Draw, Aggro, Death Trigger, Card Advantage",0,""],["Tianna Crownguard","Unit","Calm",7,2,"Control","Protection, Tax / Lock",0,""],["Nasus, Ascended","Unit","Calm",8,1,"","Scoring, Conquer Payoff, Empower",0,"Champion"],["Resplendent Rostrum","Gear","Calm",8,1,"Aggro / Tempo, Value, Ramp","Ramp, Card Draw, Pump (Temporary), Card Advantage",0,""],["Vilemaw","Unit","Calm",8,2,"Value","Card Draw, Hidden / Ambush, Hold Payoff, Card Advantage",0,""],["Whiteflame Protector","Unit","Calm",8,2,"Aggro / Tempo","Pump (Temporary)",0,""],["Needlessly Large Yordle","Unit","Calm",10,3,"Ramp","Cost Reduction, Protection",0,""],["Master Yi, Unstoppable","Unit","Calm",12,3,"Ramp","Cost Reduction, Protection, Level / XP",0,"Champion"],["Counter Strike","Spell","Calm / Body",2,1,"Aggro / Tempo, Value","Card Draw, Combat Trick, Protection, Card Advantage",0,"Signature"],["Ntofo Strikes","Spell","Calm / Body",2,1,"Control, Aggro / Tempo","Removal, Combat Trick, Protection",0,"Signature"],["Alpha Strike","Spell","Calm / Body",3,1,"Aggro / Tempo","Combat Trick, Level / XP",0,"Signature"],["Dragon's Rage, Lee Sin","Spell","Calm / Body",4,1,"Control","Removal, Displacement",0,"Signature"],["Highlander, Yi","Spell","Calm / Body",4,0,"Aggro / Tempo","Combat Trick, Protection",0,"Signature"],["Defiant Dance","Spell","Calm / Chaos",1,1,"Control, Aggro / Tempo","Debuff, Combat Trick, Pump (Temporary)",0,"Signature"],["Blade of the Exile","Gear","Calm / Chaos",3,1,"","Equipment",0,"Signature"],["Last Breath, Yasuo","Spell","Calm / Chaos",3,2,"Control, Aggro / Tempo","Removal, Combat Trick, Aggro, Ready / Untap",0,"Signature"],["Shadow","Unit","Calm / Chaos",3,0,"Control, Aggro / Tempo","Stun, Aggro",0,"Signature"],["Lilting Lullaby","Spell","Calm / Mind",2,2,"Control","Counterspell, Tax / Lock",0,"Signature"],["Fox-Fire, Ahri","Spell","Calm / Mind",3,0,"Control, Aggro / Tempo","Removal, Combat Trick, Hidden / Ambush",0,"Signature"],["Forgefire Cape","Gear","Calm / Mind",4,2,"","Equipment",0,"Signature"],["Rabadon's Deathcrown","Gear","Calm / Mind",4,2,"","Equipment",0,"Signature"],["Shurelya's Requiem","Gear","Calm / Mind",4,2,"","Equipment, Ready / Untap",0,"Signature"],["Siphoning Strike","Spell","Calm / Mind",4,0,"Control, Ramp","Ramp, Removal, Death Trigger",0,"Signature"],["The Ball","Gear","Calm / Mind",5,1,"Control, Aggro / Tempo, Value","Card Draw, Removal, Mobility, Aggro, Card Advantage",0,"Signature"],["Shadow Dash","Spell","Calm / Order",2,1,"Control, Aggro / Tempo, Value","Displacement, Pump (Temporary), Recursion, Card Advantage",0,"Signature"],["Zenith Blade, Leona","Spell","Calm / Order",3,2,"Control, Aggro / Tempo","Stun, Combat Trick, Mobility",0,"Signature"],["Arise!","Spell","Calm / Order",6,1,"Value","Token Generation, Equipment, Ready / Untap, Card Advantage",0,"Signature"],["Daisy!","Unit","Calm / Order",9,2,"Control, Aggro / Tempo","Stun, Aggro",0,"Signature"],["Called Shot","Spell","Chaos",0,1,"Value","Card Selection, Copy / Repeat",1,""],["Seal of Discord","Gear","Chaos",0,1,"Ramp","Ramp",0,""],["Acceptable Losses","Spell","Chaos",1,0,"Control","Gear Removal",0,""],["Bushwhack Trap","Gear","Chaos",1,0,"","Hidden / Ambush",0,""],["Cull","Gear","Chaos",1,0,"","Equipment",0,""],["Decree of Discord","Spell","Chaos",1,1,"Control","Bounce",0,""],["Doran's Ring","Gear","Chaos",1,0,"","Equipment",0,""],["Existential Dread","Spell","Chaos",1,1,"Control, Aggro / Tempo","Stun, Bounce, Combat Trick, Copy / Repeat",0,""],["Factory Recall","Spell","Chaos",1,0,"Control, Aggro / Tempo","Gear Removal, Bounce, Combat Trick",0,""],["Gust","Spell","Chaos",1,0,"Control, Aggro / Tempo","Bounce, Combat Trick",0,""],["Scryer's Bloom","Gear","Chaos",1,0,"Value","Card Draw, Card Selection, Sacrifice, Level / XP, Card Advantage",0,""],["Stacked Deck","Spell","Chaos",1,0,"Value","Card Selection",1,""],["The List","Gear","Chaos",1,0,"Control","Debuff",0,""],["The Waters' Wage","Spell","Chaos",1,0,"Value, Ramp","Ramp, Token Generation, Hidden / Ambush, Card Advantage",0,""],["Abandon","Spell","Chaos",2,0,"Control, Aggro / Tempo, Value","Card Selection, Counterspell, Bounce, Combat Trick",0,""],["An Offer You Can't Refuse","Spell","Chaos",2,0,"Control, Ramp","Ramp, Gear Removal",0,""],["Bedeviling Stranger","Unit","Chaos",2,0,"Control","Bounce, Hidden / Ambush",0,""],["Bone Skewer","Spell","Chaos",2,1,"Control, Aggro / Tempo","Stun, Combat Trick, Hidden / Ambush",0,""],["Evelynn, Entrancing","Unit","Chaos",2,0,"Control","Displacement, Protection, Hidden / Ambush",0,"Champion"],["Fight or Flight","Spell","Chaos",2,0,"Aggro / Tempo","Mobility, Hidden / Ambush",1,""],["Flash","Spell","Chaos",2,0,"Aggro / Tempo","Mobility",0,""],["Gust Monk","Unit","Chaos",2,0,"Aggro / Tempo","Aggro, Sacrifice",0,""],["Hard Bargain","Spell","Chaos",2,0,"Control","Counterspell, Copy / Repeat",0,""],["Heedless Resurrection","Spell","Chaos",2,1,"Value, Ramp","Cost Reduction, Recursion, Sacrifice, Card Advantage",0,""],["Isolate","Spell","Chaos",2,0,"Control, Value","Card Draw, Displacement, Card Advantage",0,""],["Mister Root","Unit","Chaos",2,0,"Aggro / Tempo","Mobility, Aggro, Level / XP",0,""],["Morbid Return","Spell","Chaos",2,0,"Value","Recursion, Card Advantage",0,""],["Mystic Poro","Unit","Chaos",2,0,"Value","Card Selection",0,""],["Overzealous Fan","Unit","Chaos",2,0,"Aggro / Tempo","Mobility, Sacrifice",0,""],["Pack of Wonders","Gear","Chaos",2,0,"","Hidden / Ambush",0,""],["Rebuke","Spell","Chaos",2,2,"Control, Aggro / Tempo","Bounce, Combat Trick",0,""],["Ride the Wind","Spell","Chaos",2,1,"Aggro / Tempo","Mobility, Aggro, Ready / Untap",0,""],["Scrapheap","Gear","Chaos",2,0,"Value","Card Draw, Card Advantage",1,""],["Shadow Order Disciple","Unit","Chaos",2,0,"Aggro / Tempo","Pump (Temporary), Mobility",0,""],["Sinister Poro","Unit","Chaos",2,1,"Control","Displacement",0,""],["Siren of the Shallows","Unit","Chaos",2,0,"Control, Aggro / Tempo","Debuff, Mobility, Aggro",0,""],["Siren's Song","Spell","Chaos",2,0,"Control, Aggro / Tempo","Displacement, Combat Trick",0,""],["Spirit Wheel","Gear","Chaos",2,0,"Value","Card Draw, Card Advantage",0,""],["Switcheroo","Spell","Chaos",2,2,"","Hidden / Ambush",0,""],["Teemo, Scout","Unit","Chaos",2,0,"Aggro / Tempo","Pump (Temporary), Hidden / Ambush",0,"Champion"],["Temptation","Spell","Chaos",2,0,"Control","Displacement, Copy / Repeat",0,""],["The Syren","Gear","Chaos",2,0,"Aggro / Tempo","Mobility",0,""],["Tideturner","Unit","Chaos",2,0,"Aggro / Tempo","Mobility, Hidden / Ambush",0,""],["Traveling Merchant","Unit","Chaos",2,0,"Aggro / Tempo, Value","Card Draw, Discard, Mobility, Card Advantage",0,""],["Treasure Hunter","Unit","Chaos",2,0,"Aggro / Tempo, Value, Ramp","Ramp, Token Generation, Mobility, Card Advantage",0,""],["Treasure Trove","Gear","Chaos",2,0,"Value, Ramp","Ramp, Card Draw, Card Advantage",0,""],["Twilight Step","Spell","Chaos",2,1,"Aggro / Tempo, Value","Recursion, Mobility, Card Advantage",0,""],["Windsinger","Unit","Chaos",2,0,"Control","Bounce",0,""],["Bewitching Spirit","Unit","Chaos",3,0,"","Discard",0,""],["Black Market Broker","Unit","Chaos",3,0,"Value, Ramp","Ramp, Token Generation, Card Advantage",0,""],["Boots of Swiftness","Gear","Chaos",3,0,"","Equipment",0,""],["Cemetery Attendant","Unit","Chaos",3,1,"Value","Recursion, Card Advantage",0,""],["Corrupt Enforcer","Unit","Chaos",3,1,"Aggro / Tempo, Value","Card Draw, Discard, Mobility, Card Advantage",0,""],["Demon Shade","Spell","Chaos",3,0,"Aggro / Tempo","Mobility, Aggro, Hidden / Ambush",0,""],["Edge of Night","Gear","Chaos",3,0,"","Equipment, Hidden / Ambush",0,""],["Evershade Stalker","Unit","Chaos",3,0,"Value","Card Draw, Discard, Card Advantage",0,""],["Ezreal, Prodigy","Unit","Chaos",3,1,"Value, Ramp","Cost Reduction, Card Draw, Discard, Card Advantage",0,"Champion"],["Fizz, Trickster","Unit","Chaos",3,1,"Value","Card Selection, Recursion, Card Advantage",0,"Champion"],["Gutter Guardian","Unit","Chaos",3,0,"Ramp","Ramp, Hidden / Ambush",0,""],["Insightful Investigator","Unit","Chaos",3,0,"Value","Card Draw, Discard, Level / XP, Card Advantage",0,""],["Invert Timelines","Spell","Chaos",3,1,"Value","Card Draw, Discard, Card Advantage",0,""],["Kennen, Storm of Shuriken","Unit","Chaos",3,1,"Value","Recursion, Conquer Payoff, Card Advantage",0,"Champion"],["Kog'Maw, Caustic","Unit","Chaos",3,1,"Control","Removal, Board Wipe, Death Trigger",0,"Champion"],["Last Rites","Gear","Chaos",3,0,"Value","Card Selection, Recursion, Equipment, Card Advantage",0,""],["Loyal Pup","Unit","Chaos",3,0,"Aggro / Tempo","Mobility",0,""],["Lulu, Whimsical","Unit","Chaos",3,0,"Aggro / Tempo","Mobility",0,"Champion"],["Lunar Boon","Spell","Chaos",3,0,"Value","Card Draw, Discard, Card Advantage",0,""],["Mask Mother","Unit","Chaos",3,0,"Aggro / Tempo","Pump (Temporary), Discard",0,""],["Pyke, Returned","Unit","Chaos",3,0,"Value, Ramp","Ramp, Token Generation, Protection, Hidden / Ambush, Death Trigger, Card Advantage",0,"Champion"],["Ravenbloom Prefect","Unit","Chaos",3,0,"","Vanilla / Stat Body",0,""],["Reckless Innovator","Unit","Chaos",3,0,"Aggro / Tempo, Value, Ramp","Ramp, Card Draw, Token Generation, Aggro, Card Advantage",0,""],["Satchel Charge","Spell","Chaos",3,1,"Aggro / Tempo, Value","Token Generation, Mobility, Card Advantage",0,""],["Shadows of the Past","Spell","Chaos",3,1,"Control, Value","Bounce, Recursion, Card Advantage",0,""],["Shipyard Skulker","Unit","Chaos",3,0,"","Vanilla",0,""],["Sneaky Deckhand","Unit","Chaos",3,0,"","Vanilla / Stat Body",0,""],["Spiderling","Unit","Chaos",3,0,"","Buff (Permanent), Hidden / Ambush",0,""],["Star-Crossed","Spell","Chaos",3,1,"Control, Aggro / Tempo","Bounce, Combat Trick",0,""],["Suave Negotiator","Unit","Chaos",3,0,"Value","Card Draw, Card Advantage",0,""],["The Good Stuff","Gear","Chaos",3,1,"Control, Value","Card Draw, Bounce, Discard, Hold Payoff, Card Advantage",0,""],["Tornado Warrior","Unit","Chaos",3,0,"","Hidden / Ambush, Empower",0,""],["Up from the Deep","Spell","Chaos",3,0,"Value","Token Generation, Recursion, Card Advantage",0,""],["Wind and Ghosts","Spell","Chaos",3,1,"Control, Aggro / Tempo","Bounce, Combat Trick",0,""],["Annie, Stubborn","Unit","Chaos",4,1,"Value","Recursion, Card Advantage",0,"Champion"],["Blast Cone","Gear","Chaos",4,1,"Control","Stun, Displacement",0,""],["Crescent Guardian","Unit","Chaos",4,0,"Aggro / Tempo","Aggro, Sacrifice",0,""],["Cursed Sarcophagus","Gear","Chaos",4,1,"Value","Recursion, Card Advantage",0,""],["Diana, No Longer Human","Unit","Chaos",4,1,"Aggro / Tempo","Pump (Temporary), Hidden / Ambush, Spell Synergy",0,"Champion"],["Disposal Expert","Unit","Chaos",4,0,"Aggro / Tempo","Aggro",0,""],["Ember Monk","Unit","Chaos",4,0,"Aggro / Tempo","Pump (Temporary), Hidden / Ambush",0,""],["Evelynn, In Control","Unit","Chaos",4,1,"Control","Debuff, Scoring, Hidden / Ambush, Hold Payoff",0,"Champion"],["Fading Memories","Spell","Chaos",4,1,"Control","Removal, Gear Removal",0,""],["Fae Porter","Unit","Chaos",4,0,"Aggro / Tempo","Mobility",0,""],["Harpoon Squad","Unit","Chaos",4,0,"Aggro / Tempo","Pump (Temporary), Mobility",0,""],["Irelia, Graceful","Unit","Chaos",4,1,"Ramp","Cost Reduction, Spell Synergy",0,"Champion"],["Kha'Zix, Mutating Horror","Unit","Chaos",4,1,"Aggro / Tempo","Pump (Temporary), Hidden / Ambush, Level / XP",0,"Champion"],["Kinkou Lifeblade","Unit","Chaos",4,0,"Aggro / Tempo","Buff (Permanent), Mobility, Aggro, Empower",0,""],["Mechanical Bandit","Gear","Chaos",4,1,"Value","Card Selection",0,""],["Miss Fortune, Buccaneer","Unit","Chaos",4,1,"","Vanilla / Stat Body",0,"Champion"],["Momentary Companion","Unit","Chaos",4,0,"","Hidden / Ambush",0,""],["Nocturne, Horrifying","Unit","Chaos",4,1,"Aggro / Tempo","Mobility, Aggro",1,"Champion"],["Sivir, Mercenary","Unit","Chaos",4,1,"Aggro / Tempo","Buff (Permanent), Mobility, Aggro",0,"Champion"],["Stealthy Pursuer","Unit","Chaos",4,1,"Aggro / Tempo","Mobility",1,""],["Tail-Cloaked Matriarch","Unit","Chaos",4,0,"Ramp","Cost Reduction, Empower",0,""],["Twisted Fate, Gambler","Unit","Chaos",4,0,"Control, Value","Card Draw, Card Selection, Removal, Stun, Card Advantage",0,"Champion"],["Vex, Apathetic","Unit","Chaos",4,0,"Control, Aggro / Tempo","Stun, Debuff, Mobility, Protection",0,"Champion"],["Whirlwind","Spell","Chaos",4,1,"Control","Bounce",0,""],["Zaunite Bouncer","Unit","Chaos",4,2,"Control","Bounce",0,""],["Ziggs, Explosive","Unit","Chaos",4,0,"Aggro / Tempo, Value","Pump (Temporary), Token Generation, Sacrifice, Card Advantage",0,"Champion"],["Ancient Warmonger","Unit","Chaos",5,0,"Aggro / Tempo","Aggro",0,""],["Angler Beast","Unit","Chaos",5,1,"Control","Board Wipe, Bounce",0,""],["Conscription","Spell","Chaos",5,2,"","Sacrifice, Level / XP, Steal / Control Change",0,""],["Forgotten Relic","Gear","Chaos",5,0,"Aggro / Tempo","Pump (Temporary)",0,""],["Jae Medarda","Unit","Chaos",5,2,"Value","Card Draw, Card Advantage",0,""],["Jinx, Rebel","Unit","Chaos",5,1,"Aggro / Tempo","Pump (Temporary), Discard, Aggro, Ready / Untap",0,"Champion"],["Maddened Marauder","Unit","Chaos",5,0,"Aggro / Tempo","Mobility, Protection",0,""],["Mel, Defiant Soul","Unit","Chaos",5,0,"Control","Removal, Discard, Empower",0,"Champion"],["Pitiless Stalker","Unit","Chaos",5,1,"Control","Stun",0,""],["Riven, Deserter","Unit","Chaos",5,1,"Aggro / Tempo","Pump (Temporary), Ready / Untap",0,"Champion"],["Shadowblade Lurker","Unit","Chaos",5,0,"Ramp","Cost Reduction",0,""],["Stargazer","Unit","Chaos",5,0,"Value, Ramp","Cost Reduction, Recursion, Card Advantage",0,""],["Undercover Agent","Unit","Chaos",5,1,"Value","Card Draw, Discard, Death Trigger, Card Advantage",0,""],["Vex, Cheerless","Unit","Chaos",5,1,"Ramp","Cost Reduction",0,"Champion"],["Vicious Snapjaws","Unit","Chaos",5,0,"","Death Trigger, Level / XP",0,""],["Walking Roost","Unit","Chaos",5,0,"Value","Token Generation, Protection, Card Advantage",0,""],["Yasuo, Windrider","Unit","Chaos",5,1,"Aggro / Tempo","Mobility, Scoring, Aggro",0,"Champion"],["Zed, Without a Sound","Unit","Chaos",5,0,"Aggro / Tempo, Value","Token Generation, Mobility, Conquer Payoff, Card Advantage",0,"Champion"],["Draven, Audacious","Unit","Chaos",6,1,"","Protection, Scoring",0,"Champion"],["Explosimian","Unit","Chaos",6,0,"Value","Token Generation, Hold Payoff, Card Advantage",0,""],["Illaoi, Prophet of the Great Kraken","Unit","Chaos",6,0,"Value","Buff (Permanent), Token Generation, Scoring, Card Advantage",0,"Champion"],["Kayn, Unleashed","Unit","Chaos",6,1,"Aggro / Tempo","Mobility, Aggro",0,"Champion"],["Kharox","Unit","Chaos",6,0,"Ramp","Cost Reduction, Empower",0,""],["Master Bingwen","Unit","Chaos",6,0,"","Equipment",0,""],["Megatusk","Unit","Chaos",6,0,"Aggro / Tempo","Mobility, Aggro, Level / XP",0,""],["Minah Swiftfoot","Unit","Chaos",6,1,"Aggro / Tempo, Value","Card Draw, Discard, Mobility, Card Advantage",0,""],["Sai Scout","Unit","Chaos",6,0,"Value","Card Selection",0,""],["Syndra, Transcendent","Unit","Chaos",6,1,"","Spell Synergy, Copy / Repeat",0,"Champion"],["The Harrowing","Spell","Chaos",6,2,"Value","Recursion, Card Advantage",0,""],["Transpositionist","Unit","Chaos",6,0,"Ramp","Cost Reduction",0,""],["Beast Below","Unit","Chaos",7,2,"Control","Bounce",0,""],["Maduli the Gatekeeper","Unit","Chaos",7,1,"Control, Aggro / Tempo","Debuff, Mobility",0,""],["Mindsplitter","Unit","Chaos",7,2,"","Discard",0,""],["Angler Wyrm","Unit","Chaos",8,0,"Aggro / Tempo","Mobility, Protection",0,""],["Downwell","Spell","Chaos",8,2,"Control","Board Wipe, Bounce",0,""],["Ocean Drake","Unit","Chaos",8,2,"Control","Bounce",0,""],["Possession","Spell","Chaos",8,3,"","Steal / Control Change",0,""],["Soulgorger","Unit","Chaos",8,2,"Value","Recursion, Card Advantage",0,""],["Baron Nashor","Unit","Chaos",10,3,"Aggro / Tempo, Value","Buff (Permanent), Token Generation, Protection, Card Advantage, Efficient Body",0,""],["Rhasa the Sunderer","Unit","Chaos",10,1,"Ramp","Cost Reduction",1,""],["Neeko, Blending In","Unit","Colorless",6,1,"","Vanilla / Stat Body",0,"Champion"],["Seal of Rage","Gear","Fury",0,1,"Ramp","Ramp",0,""],["Banner of Conquest","Gear","Fury",1,1,"Aggro / Tempo","Aggro",0,""],["Blood Rush","Spell","Fury",1,0,"Aggro / Tempo","Aggro, Copy / Repeat",0,""],["Cleave","Spell","Fury",1,0,"Aggro / Tempo","Aggro",0,""],["Decree of Rage","Spell","Fury",1,1,"Control, Aggro / Tempo","Removal, Combat Trick",0,""],["Detonate","Spell","Fury",1,1,"Control, Value","Card Draw, Gear Removal, Card Advantage",0,""],["Hextech Ray","Spell","Fury",1,1,"Control, Aggro / Tempo","Removal, Combat Trick",0,""],["Monster Harpoon","Spell","Fury",1,1,"Control, Aggro / Tempo","Removal, Combat Trick, Hidden / Ambush",0,""],["Runeblade Anvil","Gear","Fury",1,0,"","",0,""],["Serrated Dirk","Gear","Fury",1,0,"","Equipment",0,""],["Vault Breaker","Spell","Fury",1,1,"Aggro / Tempo","Mobility, Aggro",0,""],["Against the Odds","Spell","Fury",2,0,"Aggro / Tempo","Combat Trick, Pump (Temporary)",0,""],["Amateur Demolitionist","Unit","Fury",2,0,"Value","Token Generation, Card Advantage",0,""],["Angle Shot","Spell","Fury",2,0,"Value","Card Draw, Equipment, Card Advantage",0,""],["Blast Corps Cadet","Unit","Fury",2,0,"Control","Removal, Sacrifice",0,""],["Brittle Steel","Spell","Fury",2,1,"Control, Value","Gear Removal, Recursion, Card Advantage",0,""],["Bushwhack","Spell","Fury",2,1,"Aggro / Tempo, Value, Ramp","Ramp, Token Generation, Aggro, Hidden / Ambush, Card Advantage",0,""],["Chemtech Enforcer","Unit","Fury",2,0,"Aggro / Tempo","Discard, Aggro",0,""],["Consuming Curse","Spell","Fury",2,0,"Control, Aggro / Tempo","Removal, Combat Trick",0,""],["Dancing Grenade","Spell","Fury",2,1,"Control","Removal, Copy / Repeat",0,""],["Falling Star","Spell","Fury",2,2,"Control","Removal",0,""],["Forbidden Technique","Spell","Fury",2,0,"Value","Recursion, Ready / Untap, Card Advantage",0,""],["Forsaken Baccai","Unit","Fury",2,0,"Aggro / Tempo","Pump (Temporary)",0,""],["Fresh Beans","Gear","Fury",2,0,"Value","Card Draw, Card Advantage",0,""],["Gem Jammer","Unit","Fury",2,0,"Aggro / Tempo","Mobility, Aggro",0,""],["Get Excited!","Spell","Fury",2,1,"Control, Aggro / Tempo","Removal, Combat Trick, Discard",0,""],["Incinerate","Spell","Fury",2,0,"Control, Aggro / Tempo","Removal, Combat Trick",0,""],["Inferna","Unit","Fury",2,0,"Aggro / Tempo","Aggro, Hidden / Ambush",0,""],["Legion Rearguard","Unit","Fury",2,0,"Aggro / Tempo","Aggro",0,""],["Lingering Animus","Unit","Fury",2,0,"Aggro / Tempo","Aggro",0,""],["Long Sword","Gear","Fury",2,1,"","Equipment",0,""],["Lotus Trap","Spell","Fury",2,0,"Aggro / Tempo","Combat Trick, Hidden / Ambush",0,""],["Mischievous Marai","Unit","Fury",2,0,"Control","Removal, Hidden / Ambush",0,""],["Piercing Light","Spell","Fury",2,1,"Control","Removal, Copy / Repeat",0,""],["Pouty Poro","Unit","Fury",2,0,"","Protection",0,""],["Punching Poro","Unit","Fury",2,0,"","Buff (Permanent), Discard, Empower",0,""],["Recurve Bow","Gear","Fury",2,0,"","Equipment",0,""],["Shadow Fiend","Unit","Fury",2,0,"Aggro / Tempo","Aggro, Empower",0,""],["Shakedown","Spell","Fury",2,1,"Control, Aggro / Tempo, Value","Card Draw, Removal, Combat Trick, Card Advantage",0,""],["Smite","Spell","Fury",2,1,"Control, Aggro / Tempo","Removal, Combat Trick, Protection",0,""],["Sun Disc","Gear","Fury",2,1,"Aggro / Tempo","Aggro",0,""],["Unlicensed Armory","Gear","Fury",2,0,"","Discard, Protection",0,""],["Upstage Comedy","Spell","Fury",2,0,"","Ready / Untap, Copy / Repeat",0,""],["Vi, Destructive","Unit","Fury",2,1,"Aggro / Tempo, Value","Card Selection, Pump (Temporary), Recursion, Mobility, Aggro, Card Advantage, Efficient Body",0,"Champion"],["Void Hatchling","Unit","Fury",2,0,"Value","Card Selection",0,""],["Akali, Deadly Weapon","Unit","Fury",3,0,"Control, Aggro / Tempo","Removal, Buff (Permanent), Mobility, Empower",0,"Champion"],["Baccai Reaper","Unit","Fury",3,1,"Aggro / Tempo","Aggro",0,""],["Bilgewater Tracker","Unit","Fury",3,0,"Control","Removal",0,""],["Brawl","Spell","Fury",3,1,"Aggro / Tempo","Aggro",0,""],["Dangerous Duo","Unit","Fury",3,0,"Aggro / Tempo","Pump (Temporary)",0,""],["Dune Surfer","Unit","Fury",3,0,"","Protection",0,""],["Eager Drakehound","Unit","Fury",3,1,"Aggro / Tempo","Aggro",0,""],["Flame Chompers","Unit","Fury",3,0,"","Discard",0,""],["Grim Apothecary","Unit","Fury",3,0,"","Hidden / Ambush",0,""],["Immortal Phoenix","Unit","Fury",3,1,"Control, Aggro / Tempo, Value","Removal, Recursion, Aggro, Card Advantage",0,""],["Iron Ballista","Gear","Fury",3,0,"Control","Removal",0,""],["Jinx, Demolitionist","Unit","Fury",3,1,"Aggro / Tempo","Discard, Aggro",0,"Champion"],["Lost to the Sands","Spell","Fury",3,1,"Control, Aggro / Tempo","Removal, Gear Removal, Combat Trick",0,""],["Lucian, Gunslinger","Unit","Fury",3,0,"Control, Aggro / Tempo","Removal, Aggro",0,"Champion"],["Noxus Saboteur","Unit","Fury",3,0,"","Hidden / Ambush",0,""],["Pendulum Blade","Gear","Fury",3,0,"","Equipment",0,""],["Perfect Execution","Spell","Fury",3,1,"Aggro / Tempo, Value","Recursion, Aggro, Ready / Untap, Card Advantage",0,""],["Prepared Neophyte","Unit","Fury",3,0,"","Buff (Permanent)",0,""],["Pyke, Dockside Butcher","Unit","Fury",3,0,"Aggro / Tempo","Pump (Temporary), Mobility, Aggro, Hidden / Ambush, Sacrifice, Ready / Untap",0,"Champion"],["Rally for War","Spell","Fury",3,1,"Value","Token Generation, Card Advantage",0,""],["Ravenborn Tome","Gear","Fury",3,0,"Control","Removal, Spell Synergy",0,""],["Rek'Sai, Breacher","Unit","Fury",3,0,"Aggro / Tempo","Aggro",0,"Champion"],["Rengar, Pouncing","Unit","Fury",3,1,"Aggro / Tempo","Aggro",0,"Champion"],["Right of Conquest","Spell","Fury",3,1,"Value","Card Draw, Card Advantage",0,""],["Ruthless Strike","Spell","Fury",3,0,"Control, Aggro / Tempo","Removal, Combat Trick, Discard, Sacrifice",0,""],["Scorchclaw","Unit","Fury",3,1,"Aggro / Tempo","Buff (Permanent), Aggro, Level / XP",0,""],["Sentinel Adept","Unit","Fury",3,0,"","Equipment",0,""],["Sharkling","Unit","Fury",3,0,"Aggro / Tempo","Aggro",0,""],["Shimmering Swimmer","Unit","Fury",3,0,"Control","Removal, Sacrifice",0,""],["Skyfall of Areion","Gear","Fury",3,0,"","Equipment",0,""],["Sudden Storm","Spell","Fury",3,0,"Control, Aggro / Tempo","Removal, Combat Trick, Hidden / Ambush",0,""],["Twilight Reveler","Unit","Fury",3,0,"","Ready / Untap",0,""],["Undying Legion","Unit","Fury",3,0,"Value","Recursion, Card Advantage",0,""],["Void Drone","Unit","Fury",3,0,"Ramp","Cost Reduction",0,""],["Void Seeker","Spell","Fury",3,1,"Control, Aggro / Tempo, Value","Card Draw, Removal, Combat Trick, Card Advantage",0,""],["War Scout","Unit","Fury",3,0,"Aggro / Tempo","Pump (Temporary), Aggro",0,""],["Assembly Rig","Gear","Fury",4,0,"Value","Card Selection, Token Generation, Recursion, Card Advantage",0,""],["Blade Twirler","Unit","Fury",4,0,"Aggro / Tempo","Mobility",0,""],["Blighted Battleaxe","Gear","Fury",4,0,"","Equipment",0,""],["Blind Fury","Spell","Fury",4,2,"Value, Ramp","Cost Reduction, Card Selection",0,""],["Captain Farron","Unit","Fury",4,1,"Aggro / Tempo","Aggro",0,""],["Coalesced Energy","Unit","Fury",4,2,"Value, Ramp","Ramp, Card Selection",0,""],["Detonation Amplifier","Gear","Fury",4,1,"Value","Card Draw, Sacrifice, Death Trigger, Card Advantage",0,""],["Disintegrate","Spell","Fury",4,0,"Control, Value","Card Draw, Removal, Card Advantage",0,""],["Draven, Vanquisher","Unit","Fury",4,0,"Value, Ramp","Ramp, Token Generation, Card Advantage",1,"Champion"],["Incorrigible Construct","Unit","Fury",4,0,"Aggro / Tempo","Aggro",0,""],["Jhin, Murderous Artist","Unit","Fury",4,1,"Aggro / Tempo, Ramp","Ramp, Mobility, Protection, Aggro",0,"Champion"],["Kai'Sa, Survivor","Unit","Fury",4,0,"Aggro / Tempo, Value","Card Draw, Aggro, Conquer Payoff, Card Advantage",0,"Champion"],["Noxus Hopeful","Unit","Fury",4,0,"Ramp","Cost Reduction",0,""],["Oasis Raider","Unit","Fury",4,0,"Aggro / Tempo","Mobility, Aggro",0,""],["Perched Grimwyrm","Unit","Fury",4,0,"","Vanilla / Stat Body",0,""],["Rage Amplifier","Gear","Fury",4,1,"","Buff (Permanent), Empower",0,""],["Raging Soul","Unit","Fury",4,0,"Aggro / Tempo","Mobility, Aggro",0,""],["Red Brambleback","Unit","Fury",4,1,"Aggro / Tempo","Buff (Permanent), Aggro, Conquer Payoff",0,""],["Rell, Magnetic","Unit","Fury",4,0,"Ramp","Cost Reduction, Protection, Equipment",0,"Champion"],["Rengar, Unseen","Unit","Fury",4,1,"Aggro / Tempo","Mobility, Protection, Aggro",0,"Champion"],["Rumble, Hotheaded","Unit","Fury",4,0,"Aggro / Tempo, Value","Card Selection, Recursion, Aggro, Conquer Payoff, Card Advantage",0,"Champion"],["Scorched Earth","Spell","Fury",4,1,"Control, Aggro / Tempo","Removal, Board Wipe, Combat Trick",0,""],["Square Up","Spell","Fury",4,0,"Aggro / Tempo","Discard, Aggro, Copy / Repeat",0,""],["Vayne, Hunter","Unit","Fury",4,1,"Aggro / Tempo","Aggro, Conquer Payoff",0,"Champion"],["Vi, Hotheaded","Unit","Fury",4,0,"","Protection",0,"Champion"],["Whirling Twirligig","Gear","Fury",4,1,"Value, Ramp","Ramp, Token Generation, Sacrifice, Card Advantage",0,""],["Zed, From the Shadows","Unit","Fury",4,1,"Value","Token Generation, Discard, Sacrifice, Card Advantage",0,"Champion"],["Akali, Brash","Unit","Fury",5,1,"Aggro / Tempo, Ramp","Ramp, Mobility",0,"Champion"],["Annie, Fiery","Unit","Fury",5,1,"Control","Removal, Spell Synergy",0,"Champion"],["Arena Kingpin","Unit","Fury",5,0,"Aggro / Tempo","Pump (Temporary), Aggro",0,""],["Battering Ram","Unit","Fury",5,0,"Ramp","Cost Reduction",0,""],["Blazing Scorcher","Unit","Fury",5,0,"Aggro / Tempo","Aggro",0,""],["Darius, Trifarian","Unit","Fury",5,1,"Aggro / Tempo","Pump (Temporary), Aggro, Ready / Untap",0,"Champion"],["Draven, Showboat","Unit","Fury",5,1,"","Vanilla / Stat Body",0,"Champion"],["Ekko, Revolutionary","Unit","Fury",5,1,"Aggro / Tempo","Discard, Aggro",0,"Champion"],["Endless Riches","Gear","Fury",5,1,"Value","Recursion, Card Advantage",0,""],["Katarina, Reckless","Unit","Fury",5,1,"Control, Aggro / Tempo","Removal, Aggro, Hidden / Ambush, Ready / Untap",0,"Champion"],["Lord Broadmane","Unit","Fury",5,1,"Aggro / Tempo","Aggro, Hidden / Ambush",0,""],["Minotaur Reckoner","Unit","Fury",5,0,"Control, Aggro / Tempo","Debuff, Mobility",0,""],["Morgana, Vindictive","Unit","Fury",5,1,"Control","Removal, Hidden / Ambush",0,"Champion"],["Scrapyard Champion","Unit","Fury",5,1,"Value","Card Draw, Discard, Card Advantage",0,""],["Shadow Assassin","Unit","Fury",5,0,"Aggro / Tempo","Aggro",0,""],["Thermo Beam","Spell","Fury",5,2,"Control","Board Wipe",0,""],["Xerath, Freed","Unit","Fury",5,0,"Control","Removal",0,"Champion"],["Ziggs, Short-Fused","Unit","Fury",5,1,"Control, Value","Removal, Token Generation, Card Advantage",0,"Champion"],["Antagonistic Apparatus","Unit","Fury",6,1,"Aggro / Tempo, Value","Token Generation, Aggro, Ready / Untap, Card Advantage",0,""],["Armed Assailant","Unit","Fury",6,1,"Aggro / Tempo","Aggro, Equipment",0,""],["Baccai Sandspinner","Unit","Fury",6,0,"Aggro / Tempo, Ramp","Cost Reduction, Protection, Aggro, Empower",0,""],["Brazen Buccaneer","Unit","Fury",6,0,"","Discard, Sacrifice",0,""],["Brynhir Thundersong","Unit","Fury",6,0,"Control","Tax / Lock",1,""],["Ferrous Forerunner","Unit","Fury",6,1,"Value","Token Generation, Death Trigger, Card Advantage",0,""],["Firebrand Raider","Unit","Fury",6,1,"Aggro / Tempo","Aggro",0,""],["Firestorm","Spell","Fury",6,1,"Control","Removal, Board Wipe",0,""],["Raging Firebrand","Unit","Fury",6,1,"Ramp","Cost Reduction, Spell Synergy",0,""],["Renekton, Rage Fueled","Unit","Fury",6,0,"Control, Aggro / Tempo","Removal, Board Wipe, Aggro",0,"Champion"],["Towering Pairofant","Unit","Fury",6,0,"Aggro / Tempo","Aggro",0,""],["Yeti Brawler","Unit","Fury",6,0,"Value, Ramp","Ramp, Token Generation, Conquer Payoff, Card Advantage",0,""],["Dunebreaker","Unit","Fury",7,1,"Aggro / Tempo, Value","Card Draw, Aggro, Hold Payoff, Card Advantage",0,""],["Mordekaiser, Twice Slain","Unit","Fury",7,1,"Aggro / Tempo","Protection, Aggro, Sacrifice",0,"Champion"],["Revna the Lorekeeper","Unit","Fury",7,1,"Aggro / Tempo","Mobility, Aggro, Spell Synergy, Ready / Untap",0,""],["Tryndamere, Barbarian","Unit","Fury",7,2,"","Scoring, Conquer Payoff",0,"Champion"],["Eclipse Dragon","Unit","Fury",8,0,"Aggro / Tempo, Value","Card Draw, Mobility, Aggro, Card Advantage",0,""],["Inviolus Vox","Unit","Fury",8,2,"Aggro / Tempo","Pump (Temporary), Conquer Payoff",0,""],["Magma Wurm","Unit","Fury",8,1,"Aggro / Tempo","Aggro",0,""],["Sky Splitter","Spell","Fury",8,1,"Control, Aggro / Tempo","Removal, Combat Trick",0,""],["Drakehound Packmaster","Unit","Fury",9,2,"Value, Ramp","Cost Reduction, Card Selection",0,""],["Kadregrin the Infernal","Unit","Fury",9,2,"Value","Card Draw, Card Advantage",0,""],["Volibear, Furious","Unit","Fury",10,2,"Control","Removal, Board Wipe",0,"Champion"],["Relentless Pursuit","Spell","Fury / Body",2,1,"Aggro / Tempo","Mobility, Equipment, Conquer Payoff",0,"Signature"],["Thrill of the Hunt","Spell","Fury / Body",2,1,"Ramp","Cost Reduction",0,"Signature"],["Dominus","Spell","Fury / Body",4,0,"Aggro / Tempo","Aggro, Ready / Untap",0,"Signature"],["Stormbringer, Volibear","Spell","Fury / Body",6,2,"Control, Aggro / Tempo","Removal, Board Wipe, Mobility",0,"Signature"],["Shuriken Flip","Spell","Fury / Calm",1,1,"Control, Aggro / Tempo, Value","Removal, Recursion, Mobility, Card Advantage",0,"Signature"],["Death Mark","Spell","Fury / Chaos",2,1,"Value","Token Generation, Recursion, Card Advantage",0,"Signature"],["Hexplosive Minefield","Spell","Fury / Chaos",2,1,"Value","Token Generation, Sacrifice, Card Advantage",0,"Signature"],["Spinning Axe","Gear","Fury / Chaos",2,1,"","Equipment",0,"Signature"],["Death from Below","Spell","Fury / Chaos",4,1,"Control, Value","Removal, Recursion, Card Advantage",0,"Signature"],["Super Mega Death Rocket!, Jinx","Spell","Fury / Chaos",4,1,"Control, Value","Removal, Recursion, Discard, Conquer Payoff, Card Advantage",0,"Signature"],["Tibbers, Annie","Unit","Fury / Chaos",8,2,"Control","Removal, Board Wipe",0,"Signature"],["Danger Zone","Spell","Fury / Mind",1,1,"Aggro / Tempo","Combat Trick, Pump (Temporary), Copy / Repeat",0,"Signature"],["Chronobreak","Spell","Fury / Mind",2,0,"Ramp","Cost Reduction, Sacrifice",0,"Signature"],["Curtain Call","Spell","Fury / Mind",4,0,"Control, Value","Card Draw, Removal, Debuff, Copy / Repeat, Card Advantage",0,"Signature"],["Icathian Rain, Kai'Sa","Spell","Fury / Mind",7,3,"Control","Removal",0,"Signature"],["Realm of Death","Spell","Fury / Order",2,1,"Control, Aggro / Tempo","Removal, Debuff, Pump (Temporary)",0,"Signature"],["Void Rush","Spell","Fury / Order",2,1,"Value","Card Draw, Card Selection, Card Advantage",0,"Signature"],["Hextech Gauntlets","Gear","Fury / Order",3,0,"","Equipment",0,"Signature"],["Noxian Guillotine, Darius","Spell","Fury / Order",4,1,"Control, Aggro / Tempo","Removal, Combat Trick",0,"Signature"],["Seal of Insight","Gear","Mind",0,1,"Ramp","Ramp",0,""],["Bellows Breath","Spell","Mind",1,1,"Control, Aggro / Tempo","Removal, Combat Trick, Copy / Repeat",0,""],["Chemtech Cask","Gear","Mind",1,0,"Value, Ramp","Ramp, Token Generation, Spell Synergy, Card Advantage",0,""],["Cloth Armor","Gear","Mind",1,0,"","Equipment",0,""],["Decree of Insight","Spell","Mind",1,0,"Control, Aggro / Tempo","Debuff, Combat Trick, Protection",0,""],["Experimental Hexplate","Gear","Mind",1,0,"","Equipment",0,""],["Mesmerize","Spell","Mind",1,1,"Control, Aggro / Tempo","Debuff, Combat Trick",0,""],["Orb of Regret","Gear","Mind",1,0,"Control","Debuff",0,""],["Resource Extractor","Gear","Mind",1,0,"Value, Ramp","Ramp, Token Generation, Card Advantage",0,""],["Retreat","Spell","Mind",1,0,"Ramp","Ramp",0,""],["Stupefy","Spell","Mind",1,0,"Control, Aggro / Tempo, Value","Card Draw, Debuff, Combat Trick, Card Advantage",0,""],["Blastcone Fae","Unit","Mind",2,1,"Control","Debuff, Hidden / Ambush",0,""],["Convergent Mutation","Spell","Mind",2,1,"","",0,""],["Downstage Dramatics","Spell","Mind",2,0,"Value","Card Draw, Copy / Repeat, Card Advantage",0,""],["Dredge Up","Spell","Mind",2,0,"Value","Card Draw, Recursion, Card Advantage",0,""],["Forecaster","Unit","Mind",2,0,"Value","Card Selection",0,""],["Frigid Jewel","Gear","Mind",2,0,"Aggro / Tempo","Pump (Temporary)",0,""],["Frigid Touch","Spell","Mind",2,0,"Control, Aggro / Tempo","Debuff, Combat Trick, Copy / Repeat",0,""],["Garbage Grabber","Gear","Mind",2,0,"Value","Card Draw, Card Selection, Recursion, Card Advantage",0,""],["Hextech Formula","Gear","Mind",2,0,"","Empower",0,""],["Icevale Archer","Unit","Mind",2,0,"Control","Debuff",0,""],["Keeper of Masks","Unit","Mind",2,0,"Value","Token Generation, Hidden / Ambush, Card Advantage",0,""],["Mushroom Pouch","Gear","Mind",2,0,"Value","Card Draw, Hidden / Ambush, Card Advantage",0,""],["Otterpus","Unit","Mind",2,0,"Value","Card Draw, Scoring, Card Advantage",0,""],["Parallel Convergence","Spell","Mind",2,1,"Control","Removal, Sacrifice",0,""],["Patched Porobot","Unit","Mind",2,0,"Value","Card Draw, Card Advantage",0,""],["Petal Pixie","Unit","Mind",2,0,"","Buff (Permanent)",0,""],["Plundering Poro","Unit","Mind",2,0,"Value, Ramp","Ramp, Token Generation, Conquer Payoff, Card Advantage",0,""],["Premonition","Spell","Mind",2,3,"Value","Card Draw, Card Advantage",0,""],["Ravenbloom Student","Unit","Mind",2,0,"Aggro / Tempo","Pump (Temporary), Spell Synergy",0,""],["Scrutinizing Scope","Gear","Mind",2,0,"Value","Card Selection",0,""],["Smoke Screen","Spell","Mind",2,1,"Control, Aggro / Tempo","Debuff, Combat Trick",0,""],["Smoke and Mirrors","Spell","Mind",2,0,"Aggro / Tempo, Value","Card Draw, Mobility, Hidden / Ambush, Card Advantage",0,""],["Sprite Fountain","Gear","Mind",2,1,"Value","Token Generation, Death Trigger, Ready / Untap, Card Advantage",0,""],["Strigian Oracle","Unit","Mind",2,0,"Value","Card Selection",0,""],["Sumpworks Map","Gear","Mind",2,0,"Value","Card Draw, Card Advantage",0,""],["Teemo, Strategist","Unit","Mind",2,1,"Control, Value","Card Selection, Removal, Hidden / Ambush",0,"Champion"],["Temporal Breach","Spell","Mind",2,1,"Control, Aggro / Tempo, Ramp","Cost Reduction, Removal, Combat Trick, Hidden / Ambush",0,""],["Turn to Dust","Spell","Mind",2,0,"Control","Gear Removal",0,""],["Watchful Sentry","Unit","Mind",2,0,"Value","Card Draw, Death Trigger, Card Advantage",0,""],["Ahri, Inquisitive","Unit","Mind",3,1,"Control","Debuff",0,"Champion"],["Apprentice Mage","Unit","Mind",3,0,"Value","Card Selection, Buff (Permanent), Empower",0,""],["Aspiring Engineer","Unit","Mind",3,1,"Value","Recursion, Card Advantage",0,""],["Bubble Bot","Unit","Mind",3,0,"","Ready / Untap",0,""],["Card Sharp","Unit","Mind",3,0,"Value, Ramp","Ramp, Token Generation, Card Advantage",0,""],["Chakram Dancer","Unit","Mind",3,0,"","Protection, Hidden / Ambush",0,""],["Clanging Sentry","Unit","Mind",3,0,"Control","Debuff",0,""],["Covert Informant","Unit","Mind",3,1,"Aggro / Tempo, Value","Card Draw, Mobility, Empower, Card Advantage",0,""],["Crescent Strike","Spell","Mind",3,1,"Control, Aggro / Tempo","Removal, Combat Trick",0,""],["Diana, Lunari","Unit","Mind",3,0,"Value","Card Selection",0,"Champion"],["Eager Apprentice","Unit","Mind",3,0,"","Spell Synergy",0,""],["Eclipse","Spell","Mind",3,0,"Control, Aggro / Tempo, Value","Card Selection, Debuff, Combat Trick",0,""],["Ekko, Ingenious","Unit","Mind",3,0,"Aggro / Tempo","Mobility, Aggro, Sacrifice",0,"Champion"],["Energy Conduit","Gear","Mind",3,0,"Ramp","Ramp",0,""],["Fanfare","Spell","Mind",3,0,"Value","Card Draw, Card Advantage",0,""],["Frostcoat Cub","Unit","Mind",3,0,"Control","Debuff, Sacrifice",0,""],["Gemcraft Seer","Unit","Mind",3,1,"Value","Card Selection",0,""],["Gustwalker","Unit","Mind",3,1,"Aggro / Tempo","Buff (Permanent), Mobility, Aggro, Level / XP",0,""],["Heimerdinger, Inventor","Unit","Mind",3,1,"","Vanilla / Stat Body",0,"Champion"],["Hextech Anomaly","Gear","Mind",3,1,"Ramp","Ramp",0,""],["High Note","Spell","Mind",3,0,"","",0,""],["Improvised Projectile","Spell","Mind",3,1,"Control, Aggro / Tempo","Removal, Combat Trick",0,""],["Lecturing Yordle","Unit","Mind",3,0,"Value","Card Draw, Protection, Card Advantage",0,""],["Lillia, Fae Fawn","Unit","Mind",3,0,"Aggro / Tempo, Value","Token Generation, Mobility, Aggro, Card Advantage",0,"Champion"],["Pickpocket","Unit","Mind",3,0,"Control, Value, Ramp","Ramp, Gear Removal, Token Generation, Card Advantage",0,""],["Pit Crew","Unit","Mind",3,0,"Aggro / Tempo","Aggro, Ready / Untap",0,""],["Portal Rescue","Spell","Mind",3,1,"Ramp","Cost Reduction",0,""],["Questionable Tome","Gear","Mind",3,0,"Value","Card Draw, Empower, Card Advantage",0,""],["Shock Blast","Spell","Mind",3,1,"Control, Aggro / Tempo, Ramp","Cost Reduction, Removal, Combat Trick, Empower",0,""],["Sprite Call","Spell","Mind",3,0,"Value","Token Generation, Hidden / Ambush, Ready / Untap, Card Advantage",0,""],["Temporal Portal","Gear","Mind",3,0,"","Spell Synergy, Copy / Repeat",0,""],["The Zero Drive","Gear","Mind",3,0,"Ramp","Cost Reduction, Equipment, Sacrifice",0,""],["Trinket Peddler","Unit","Mind",3,0,"Control","Debuff",0,""],["Wages of Pain","Spell","Mind",3,0,"Control, Aggro / Tempo, Value, Ramp","Ramp, Removal, Combat Trick, Token Generation, Hidden / Ambush, Card Advantage",0,""],["World Atlas","Gear","Mind",3,0,"","Equipment",0,""],["Applied Researchers","Unit","Mind",4,0,"Ramp","Cost Reduction, Spell Synergy, Empower",0,""],["Bard, Mercurial","Unit","Mind",4,1,"Aggro / Tempo","Mobility, Sacrifice",0,"Champion"],["Blue Sentinel","Unit","Mind",4,1,"Ramp","Ramp, Protection, Hold Payoff",0,""],["Consult the Past","Spell","Mind",4,0,"Value","Card Draw, Hidden / Ambush, Card Advantage",0,""],["Deadly Flourish","Spell","Mind",4,0,"Control, Aggro / Tempo, Value, Ramp","Ramp, Removal, Combat Trick, Token Generation, Death Trigger, Card Advantage",0,""],["Dramatic Visionary","Unit","Mind",4,0,"Value","Card Selection, Death Trigger",0,""],["Dropboarder","Unit","Mind",4,0,"Aggro / Tempo","Aggro, Ready / Untap",0,""],["Ezreal, Dashing","Unit","Mind",4,1,"Control, Aggro / Tempo","Removal, Mobility",0,"Champion"],["Grumpy Rockbear","Unit","Mind",4,0,"Ramp","Cost Reduction, Protection, Empower",0,""],["Gutter Palace","Gear","Mind",4,0,"Value","Token Generation, Discard, Protection, Card Advantage",0,""],["Industrious Mechsmith","Unit","Mind",4,0,"Value","Token Generation, Card Advantage",0,""],["Iterative Design","Spell","Mind",4,0,"Value","Token Generation, Recursion, Card Advantage",0,""],["Jayce, Man of Progress","Unit","Mind",4,0,"","Sacrifice",0,"Champion"],["Jhin, Meticulous Killer","Unit","Mind",4,0,"Value","Card Selection",0,"Champion"],["LeBlanc, Everywhere at Once","Unit","Mind",4,0,"","Protection",0,"Champion"],["Malzahar, Fanatic","Unit","Mind",4,0,"Ramp","Ramp, Sacrifice",0,"Champion"],["Mel, Newly Awakened","Unit","Mind",4,1,"Control, Value","Card Draw, Debuff, Spell Synergy, Empower, Card Advantage",0,"Champion"],["Piltovan Guidebot","Unit","Mind",4,0,"","Vanilla / Stat Body",0,""],["Prize of Progress","Unit","Mind",4,1,"Aggro / Tempo","Pump (Temporary)",0,""],["Production Surge","Spell","Mind",4,1,"Value, Ramp","Cost Reduction, Card Draw, Token Generation, Card Advantage",0,""],["Riptide Mage","Unit","Mind",4,1,"Control, Aggro / Tempo","Debuff, Aggro",0,""],["Rocket Barrage","Spell","Mind",4,1,"Control","Removal, Gear Removal, Copy / Repeat",0,""],["Seraphine, Inspiring","Unit","Mind",4,1,"Value","Card Draw, Card Advantage",0,"Champion"],["Sky Cruiser","Unit","Mind",4,1,"Control","Removal, Discard",0,""],["Sprite Mother","Unit","Mind",4,1,"Value","Token Generation, Ready / Untap, Card Advantage",0,""],["Viktor, Innovator","Unit","Mind",4,1,"Value","Token Generation, Card Advantage",0,"Champion"],["Ava Achiever","Unit","Mind",5,0,"Ramp","Cost Reduction, Hidden / Ambush",0,""],["Ekko, Recurrent","Unit","Mind",5,1,"Aggro / Tempo, Value","Card Selection, Aggro, Death Trigger, Ready / Untap",1,"Champion"],["Falling Comet","Spell","Mind",5,0,"Control, Aggro / Tempo","Removal, Combat Trick",0,""],["Fate Weaver","Unit","Mind",5,0,"Value","Card Selection",0,""],["Gearhead","Unit","Mind",5,0,"Aggro / Tempo","Aggro, Equipment",0,""],["Gravity Field","Gear","Mind",5,1,"Aggro / Tempo, Value","Card Draw, Mobility, Death Trigger, Card Advantage",0,""],["Hwei, Brooding Painter","Unit","Mind",5,1,"Aggro / Tempo, Value, Ramp","Ramp, Card Draw, Pump (Temporary), Discard, Mobility, Ready / Untap, Card Advantage",0,"Champion"],["Jeweled Colossus","Unit","Mind",5,0,"Value","Card Selection, Protection",0,""],["Kai'Sa, Rebel","Unit","Mind",5,1,"Control","Debuff, Spell Synergy",0,"Champion"],["Mysterious Chronomancer","Unit","Mind",5,0,"Value","Card Selection",0,""],["Nasus, Guardian of Knowledge","Unit","Mind",5,1,"Ramp","Ramp, Death Trigger",0,"Champion"],["Orianna, Mechanical Marvel","Unit","Mind",5,0,"","Vanilla / Stat Body",0,"Champion"],["Promising Future","Spell","Mind",5,1,"Ramp","Cost Reduction",0,""],["Renata Glasc, Mastermind","Unit","Mind",5,0,"Value","Card Draw, Scoring, Card Advantage",0,"Champion"],["Rumble, Scrapper","Unit","Mind",5,1,"Value","Buff (Permanent), Token Generation, Hold Payoff, Card Advantage",0,"Champion"],["Soul Shepherd","Unit","Mind",5,0,"","Buff (Permanent)",0,""],["Sprite Burst","Spell","Mind",5,0,"Value","Token Generation, Ready / Untap, Card Advantage",0,""],["Zilean, Time Mage","Unit","Mind",5,1,"Value","Token Generation, Copy / Repeat, Card Advantage",0,"Champion"],["Cloud Drake","Unit","Mind",6,0,"Value","Card Draw, Card Advantage",0,""],["Jayce, Brilliant Inventor","Unit","Mind",6,1,"Value","Token Generation, Card Advantage",0,"Champion"],["Kai'Sa, Evolutionary","Unit","Mind",6,1,"Aggro / Tempo, Value, Ramp","Cost Reduction, Card Selection, Recursion, Mobility, Aggro, Conquer Payoff, Card Advantage",0,"Champion"],["Lux, Illuminated","Unit","Mind",6,1,"Aggro / Tempo","Pump (Temporary), Spell Synergy",0,"Champion"],["Ornn, Forge God","Unit","Mind",6,0,"","Buff (Permanent), Equipment",0,"Champion"],["Progress Day","Spell","Mind",6,1,"Value","Card Draw, Card Advantage",0,""],["Riptide Rex","Unit","Mind",6,2,"Control","Removal",0,""],["Ruined Rex","Unit","Mind",6,1,"Control","Removal, Death Trigger",0,""],["Singularity","Spell","Mind",6,2,"Control","Removal",0,""],["Spectral Centaur","Unit","Mind",6,0,"Aggro / Tempo","Pump (Temporary), Death Trigger",0,""],["Spirit of the Forge","Unit","Mind",6,1,"Aggro / Tempo","Pump (Temporary), Aggro, Sacrifice, Ready / Untap",0,""],["Swain, Visionary","Unit","Mind",6,1,"Value","Card Selection, Scoring, Conquer Payoff",0,"Champion"],["Wraith of Echoes","Unit","Mind",6,1,"Value","Card Draw, Card Advantage",0,""],["Clairvoyance","Spell","Mind",7,0,"Value","Card Draw, Card Selection, Card Advantage",0,""],["Mega-Mech","Unit","Mind",7,0,"","Vanilla",0,""],["Moonlight Affliction","Spell","Mind",7,0,"Control, Aggro / Tempo","Debuff, Combat Trick",0,""],["Sprite Queen","Unit","Mind",7,1,"Value","Token Generation, Ready / Untap, Card Advantage",0,""],["Thousand-Tailed Watcher","Unit","Mind",7,1,"Control, Aggro / Tempo","Debuff, Aggro",0,""],["Unchecked Power","Spell","Mind",7,2,"Control","Removal, Board Wipe",0,""],["Breakneck Mech","Unit","Mind",8,2,"Aggro / Tempo","Mobility, Protection, Aggro",0,""],["Clocktower Guardian","Unit","Mind",8,2,"Value","Card Selection, Death Trigger, Hold Payoff",0,""],["Dr. Mundo, Expert","Unit","Mind",8,2,"Value","Card Selection, Recursion, Card Advantage",0,"Champion"],["The Empyrean","Unit","Mind",8,0,"Value","Card Draw, Card Selection, Card Advantage",0,""],["Supernova","Spell","Mind",9,1,"Control, Value","Card Draw, Removal, Card Advantage",0,""],["Zero Point Inflection","Gear","Mind",9,2,"Value","Card Draw, Discard, Scoring, Sacrifice, Card Advantage",0,""],["Bottled Constellation","Gear","Mind",10,2,"","Scoring, Sacrifice",0,""],["Plaza Guardian","Unit","Mind",10,0,"Ramp","Cost Reduction, Protection",0,""],["Time Warp","Spell","Mind",10,4,"","Extra Turn",0,""],["Acceleration Gate","Spell","Mind / Body",3,1,"","Ready / Untap",0,"Signature"],["Rebuttal","Spell","Mind / Chaos",1,1,"Control","Counterspell, Steal / Control Change",0,"Signature"],["Guerilla Warfare, Teemo","Spell","Mind / Chaos",2,1,"Value","Recursion, Hidden / Ambush, Card Advantage",0,"Signature"],["Arcane Shift","Spell","Mind / Chaos",3,1,"Control, Aggro / Tempo, Ramp","Cost Reduction, Removal, Combat Trick",0,"Signature"],["Moonfall","Spell","Mind / Chaos",3,1,"Control, Aggro / Tempo","Displacement, Debuff, Combat Trick",0,"Signature"],["Siphon Power, Viktor","Spell","Mind / Order",2,1,"Control, Aggro / Tempo","Debuff, Combat Trick, Pump (Temporary)",0,"Signature"],["Encore","Spell","Mind / Order",3,1,"Control, Aggro / Tempo, Value","Card Draw, Card Selection, Removal, Pump (Temporary), Token Generation, Card Advantage",0,"Signature"],["Mirror Image","Spell","Mind / Order",3,2,"Value","Token Generation, Copy / Repeat, Card Advantage",0,"Signature"],["Hostile Takeover","Spell","Mind / Order",5,2,"Aggro / Tempo","Aggro, Hidden / Ambush, Steal / Control Change, Ready / Untap",0,"Signature"],["Final Spark, Lux","Spell","Mind / Order",8,0,"Control, Aggro / Tempo","Removal, Combat Trick",0,"Signature"],["Seal of Unity","Gear","Order",0,1,"Ramp","Ramp",0,""],["Concert Poster","Gear","Order",1,0,"Value","Token Generation, Conquer Payoff, Card Advantage",0,""],["Eye of the Herald","Gear","Order",1,0,"","Equipment",0,""],["Sacrifice","Spell","Order",1,0,"Value, Ramp","Ramp, Card Draw, Sacrifice, Card Advantage",0,""],["Symbol of the Solari","Gear","Order",1,0,"","",0,""],["Altar of Memories","Gear","Order",2,0,"Value","Card Draw, Death Trigger, Card Advantage",0,""],["Blood Money","Spell","Order",2,0,"Control, Aggro / Tempo, Value, Ramp","Ramp, Removal, Combat Trick, Token Generation, Card Advantage",0,""],["Bonds of Strength","Spell","Order",2,0,"Aggro / Tempo","Combat Trick, Pump (Temporary), Copy / Repeat",0,""],["Carrion Dredger","Unit","Order",2,0,"Value","Token Generation, Protection, Death Trigger, Card Advantage",0,""],["Cull the Weak","Spell","Order",2,1,"Control","Removal",0,""],["Daring Poro","Unit","Order",2,0,"Aggro / Tempo","Aggro",0,""],["Deathgrip","Spell","Order",2,0,"Value","Card Draw, Sacrifice, Card Advantage",0,""],["Decree of Unity","Spell","Order",2,1,"Control","Removal",0,""],["Disciple of Shen","Unit","Order",2,0,"","Protection, Hidden / Ambush",0,""],["Divining Shells","Gear","Order",2,0,"Aggro / Tempo, Value","Card Selection, Pump (Temporary), Sacrifice",0,""],["Enthralling Protector","Unit","Order",2,0,"","Buff (Permanent), Level / XP",0,""],["Facebreaker","Spell","Order",2,0,"Control, Aggro / Tempo","Stun, Combat Trick, Hidden / Ambush",0,""],["Fallen Feline","Unit","Order",2,1,"Control, Aggro / Tempo","Tax / Lock, Efficient Body",0,""],["Forge of the Future","Gear","Order",2,0,"Value","Card Selection, Token Generation, Sacrifice, Card Advantage",0,""],["Glowstone","Gear","Order",2,0,"","Sacrifice, Steal / Control Change, Empower",0,""],["Hidden Blade","Spell","Order",2,1,"Control, Aggro / Tempo, Value","Card Draw, Removal, Combat Trick, Hidden / Ambush, Card Advantage",0,""],["Honest Broker","Unit","Order",2,0,"Value, Ramp","Ramp, Token Generation, Death Trigger, Card Advantage",0,""],["Ki Barrier","Spell","Order",2,1,"Aggro / Tempo","Combat Trick, Protection",0,""],["Lacerate","Spell","Order",2,1,"Control, Value","Removal, Recursion, Empower, Card Advantage",0,""],["Meticulous Restorationist","Unit","Order",2,0,"Value","Recursion, Card Advantage",0,""],["Noxian Emissary","Unit","Order",2,0,"Value","Token Generation, Death Trigger, Empower, Card Advantage",0,""],["Protector's Shield","Gear","Order",2,1,"","Equipment",0,""],["Rally the Troops","Spell","Order",2,0,"Value","Card Draw, Buff (Permanent), Card Advantage",0,""],["Sacred Shears","Gear","Order",2,1,"","Equipment",0,""],["Salvage","Spell","Order",2,1,"Value","Card Draw, Card Advantage",0,""],["Shadow's Call","Spell","Order",2,0,"Value","Card Draw, Card Advantage",0,""],["Shepherd's Heirloom","Gear","Order",2,0,"","Equipment, Level / XP",0,""],["Soaring Scout","Unit","Order",2,0,"Ramp","Ramp, Death Trigger",0,""],["Soul Harvest","Spell","Order",2,1,"Control","Removal",0,""],["Tactical Retreat","Spell","Order",2,0,"Aggro / Tempo","Combat Trick, Protection",0,""],["Trifarian Captain","Unit","Order",2,0,"Value","Card Selection",0,""],["Trifarian Gloryseeker","Unit","Order",2,0,"","Buff (Permanent)",0,""],["Trusty Ramhound","Unit","Order",2,0,"","Buff (Permanent)",0,""],["Undying Loyalty","Spell","Order",2,1,"Value, Ramp","Cost Reduction, Recursion, Card Advantage",0,""],["Unsung Hero","Unit","Order",2,0,"Value","Card Draw, Death Trigger, Card Advantage",0,""],["Vanguard Helm","Gear","Order",2,0,"","Buff (Permanent), Death Trigger",0,""],["Back to Back","Spell","Order",3,0,"Aggro / Tempo","Combat Trick, Pump (Temporary)",0,""],["Baited Hook","Gear","Order",3,0,"Control, Value, Ramp","Cost Reduction, Card Selection, Removal, Sacrifice",1,""],["Battlefield Armorer","Unit","Order",3,0,"Control","Bounce, Death Trigger",0,""],["Black Rose Dignitary","Unit","Order",3,0,"Aggro / Tempo, Ramp","Ramp, Aggro, Death Trigger",0,""],["Blade of the Ruined King","Gear","Order",3,1,"","Equipment, Sacrifice",0,""],["Burn Away","Spell","Order",3,1,"Control","Removal",0,""],["Call to Glory","Spell","Order",3,0,"Aggro / Tempo","Combat Trick, Pump (Temporary), Buff (Permanent), Sacrifice",0,""],["Crimson Pigeons","Unit","Order",3,0,"","Buff (Permanent)",0,""],["Demacian Illuminators","Unit","Order",3,1,"","Buff (Permanent)",0,""],["Dragon Form","Spell","Order",3,0,"Value","Recursion, Card Advantage",0,""],["Escaped Grayback","Unit","Order",3,0,"","Buff (Permanent), Sacrifice, Empower",0,""],["Faithful Manufactor","Unit","Order",3,0,"Value","Token Generation, Card Advantage",0,""],["Fiora, Worthy","Unit","Order",3,0,"Aggro / Tempo","Aggro, Ready / Untap",0,"Champion"],["For Demacia!","Spell","Order",3,0,"Aggro / Tempo","Combat Trick, Protection",0,""],["Galio, Indefatigable","Unit","Order",3,1,"Aggro / Tempo","Protection, Efficient Body",0,"Champion"],["Guards!","Spell","Order",3,0,"Aggro / Tempo, Value","Token Generation, Aggro, Hidden / Ambush, Ready / Untap, Card Advantage",0,""],["Heroic Charge","Spell","Order",3,0,"Control, Aggro / Tempo","Stun, Combat Trick, Pump (Temporary)",0,""],["Hunting Dog","Unit","Order",3,0,"Value","Token Generation, Protection, Death Trigger, Card Advantage",0,""],["Karthus, Eternal","Unit","Order",3,1,"","Death Trigger",0,"Champion"],["Kayle, Justified","Unit","Order",3,0,"Aggro / Tempo","Buff (Permanent), Mobility, Aggro, Empower",0,"Champion"],["Kennen, Keeper of Balance","Unit","Order",3,0,"Control","Stun, Buff (Permanent), Hidden / Ambush",0,"Champion"],["LeBlanc, Fragmented","Unit","Order",3,1,"Aggro / Tempo, Value","Card Draw, Aggro, Death Trigger, Card Advantage",0,"Champion"],["Loyal Poro","Unit","Order",3,0,"Value","Card Draw, Death Trigger, Card Advantage",0,""],["Noxian Drummer","Unit","Order",3,0,"Aggro / Tempo, Value","Token Generation, Mobility, Card Advantage",0,""],["One-Two Punch","Spell","Order",3,0,"Control, Aggro / Tempo","Stun, Combat Trick, Buff (Permanent)",0,""],["Shen, Kinkou","Unit","Order",3,1,"","Protection",0,"Champion"],["Solari Sunhawk","Unit","Order",3,0,"","Buff (Permanent), Empower",0,""],["Soulspinner","Unit","Order",3,0,"","Hidden / Ambush",0,""],["Vanguard Captain","Unit","Order",3,1,"Value","Token Generation, Card Advantage",0,""],["Xin Zhao, Vigilant","Unit","Order",3,1,"Aggro / Tempo","Protection, Aggro",0,"Champion"],["Zaun Punk","Unit","Order",3,0,"Control","Gear Removal, Sacrifice",0,""],["Albus Ferros","Unit","Order",4,0,"Ramp","Ramp",0,""],["Azir, Sovereign","Unit","Order",4,0,"Aggro / Tempo","Mobility, Aggro",0,"Champion"],["B.F. Sword","Gear","Order",4,0,"","Equipment",0,""],["Bandle Soldier","Unit","Order",4,1,"Aggro / Tempo","Aggro, Level / XP",0,""],["Cruel Patron","Unit","Order",4,0,"Aggro / Tempo","Sacrifice, Efficient Body",0,""],["Fiora, Victorious","Unit","Order",4,0,"Aggro / Tempo","Mobility, Protection, Aggro",0,"Champion"],["Hungry Wolf","Unit","Order",4,0,"Aggro / Tempo","Pump (Temporary), Aggro, Ready / Untap",0,""],["Laurent Duelist","Unit","Order",4,0,"Aggro / Tempo","Aggro",0,""],["Leona, Determined","Unit","Order",4,1,"Control","Stun, Protection",0,"Champion"],["Lux, Crownguard","Unit","Order",4,0,"Ramp","Ramp",0,"Champion"],["Mageseeker Investigator","Unit","Order",4,0,"Aggro / Tempo","Mobility",0,""],["Masa, Crashing Thunder","Unit","Order",4,0,"Control","Stun, Sacrifice",0,""],["Mournful Spirit","Unit","Order",4,0,"Control","Removal, Gear Removal, Death Trigger",0,""],["Reluctant Leader","Unit","Order",4,1,"Aggro / Tempo","Pump (Temporary)",0,""],["Renata Glasc, Industrialist","Unit","Order",4,1,"Aggro / Tempo","Aggro",0,"Champion"],["Royal Guard","Unit","Order",4,0,"Value","Token Generation, Card Advantage",0,""],["Sacred Protector","Unit","Order",4,1,"Aggro / Tempo","Efficient Body",0,""],["Sett, Kingpin","Unit","Order",4,1,"","Buff (Permanent), Protection",0,"Champion"],["Shady Spectacles","Gear","Order",4,0,"","Equipment, Copy / Repeat",0,""],["Soraka, Wanderer","Unit","Order",4,1,"","Protection",0,"Champion"],["Spectral Matron","Unit","Order",4,2,"Value, Ramp","Cost Reduction, Recursion, Card Advantage",0,""],["Stalking Wolf","Unit","Order",4,1,"Aggro / Tempo","Hidden / Ambush, Sacrifice, Efficient Body",0,""],["Steadfast Outrider","Unit","Order",4,0,"","Buff (Permanent), Protection",0,""],["Vanguard Sergeant","Unit","Order",4,0,"","Vanilla",0,""],["Vengeance","Spell","Order",4,2,"Control","Removal",0,""],["Viktor, Leader","Unit","Order",4,1,"Value","Token Generation, Death Trigger, Card Advantage",0,"Champion"],["Ambessa, Respected and Feared","Unit","Order",5,0,"Control, Aggro / Tempo","Removal, Aggro, Empower",0,"Champion"],["Ashe, Focused","Unit","Order",5,1,"","Vanilla / Stat Body",0,"Champion"],["Aurok General","Unit","Order",5,0,"","Buff (Permanent), Empower",0,""],["Drag Under","Spell","Order",5,1,"Control, Aggro / Tempo, Ramp","Cost Reduction, Removal, Combat Trick",0,""],["Glasc Mixologist","Unit","Order",5,1,"Value, Ramp","Cost Reduction, Recursion, Death Trigger, Card Advantage",0,""],["Herald of the Emperor","Unit","Order",5,0,"","Vanilla / Stat Body",0,""],["Imperial Decree","Spell","Order",5,2,"Control, Aggro / Tempo","Removal, Combat Trick",0,""],["Keeper of Law","Unit","Order",5,1,"Ramp","Cost Reduction",0,""],["Machine Evangel","Unit","Order",5,1,"Value","Token Generation, Death Trigger, Card Advantage",0,""],["Petty Officer","Unit","Order",5,0,"Aggro / Tempo","Aggro",0,""],["Rek'Sai, Swarm Queen","Unit","Order",5,1,"Value","Card Selection",0,"Champion"],["Rousing Display","Spell","Order",5,0,"Value","Token Generation, Card Advantage",0,""],["Safety Inspector","Unit","Order",5,1,"Control","Removal, Sacrifice, Level / XP",0,""],["Sandshifter","Unit","Order",5,2,"Control","Removal",0,""],["Seraphine, Not Alone","Unit","Order",5,1,"Value","Buff (Permanent), Token Generation, Card Advantage",0,"Champion"],["Solari Chief","Unit","Order",5,1,"Control","Removal, Stun",0,""],["Starhound","Unit","Order",5,1,"Value","Recursion, Card Advantage",0,""],["Ultrasoft Poro","Unit","Order",5,0,"Value","Token Generation, Protection, Card Advantage",0,""],["Vi, Peacekeeper","Unit","Order",5,1,"Control","Stun, Hidden / Ambush",0,"Champion"],["Blast of Power","Spell","Order",6,1,"Control, Aggro / Tempo","Removal, Combat Trick",0,""],["Commander Ledros","Unit","Order",6,4,"Aggro / Tempo","Mobility, Protection, Aggro, Sacrifice, Efficient Body",0,""],["Darius, Executioner","Unit","Order",6,1,"Aggro / Tempo","Buff (Permanent), Aggro, Ready / Untap",0,"Champion"],["Dockside Lock-Up","Gear","Order",6,2,"Control, Ramp","Cost Reduction, Removal, Sacrifice, Hold Payoff",0,""],["Eminent Benefactor","Unit","Order",6,0,"Value, Ramp","Ramp, Token Generation, Hold Payoff, Card Advantage",0,""],["Garen, Commander","Unit","Order",6,1,"","Buff (Permanent)",0,"Champion"],["Grand Strategem","Spell","Order",6,3,"Aggro / Tempo","Combat Trick, Pump (Temporary)",0,""],["Heimerdinger, Academy Instructor","Unit","Order",6,1,"Value","Token Generation, Card Advantage",0,"Champion"],["Horns of the Dragon","Unit","Order",6,0,"","Protection",0,""],["Ivern, Friend to All","Unit","Order",6,0,"","Scoring, Conquer Payoff",0,"Champion"],["Karma, Channeler","Unit","Order",6,1,"Value","Card Selection, Buff (Permanent)",0,"Champion"],["King's Edict","Spell","Order",6,2,"Control","Removal",0,""],["Peak Guardian","Unit","Order",6,1,"","Buff (Permanent)",0,""],["Poppy, Defender of the Meek","Unit","Order",6,1,"Ramp","Cost Reduction, Protection, Hidden / Ambush, Sacrifice, Level / XP",0,"Champion"],["Recruit the Vanguard","Spell","Order",6,0,"Value","Token Generation, Card Advantage",0,""],["Scrutinizing Sergeant","Unit","Order",6,0,"","Level / XP",0,""],["Shard of Undoing","Gear","Order",6,0,"Control","Removal",0,""],["Shen, Leader of the Kinkou Order","Unit","Order",6,2,"","Protection, Scoring, Hold Payoff",0,"Champion"],["Undertitan","Unit","Order",6,1,"Aggro / Tempo, Ramp","Ramp, Pump (Temporary)",0,""],["Vanguard Attendant","Unit","Order",6,1,"Aggro / Tempo","Aggro",0,""],["Corina Veraza","Unit","Order",7,1,"Aggro / Tempo, Value","Token Generation, Mobility, Aggro, Card Advantage",0,""],["Divine Judgment","Spell","Order",7,2,"Value","Card Selection",0,""],["Dune Devourer","Unit","Order",7,1,"Ramp","Cost Reduction, Protection, Sacrifice",0,""],["Jarvan IV, Royal Heir","Unit","Order",7,1,"Aggro / Tempo","Mobility, Protection, Aggro",0,"Champion"],["Raucous Anthem","Spell","Order",7,1,"Aggro / Tempo","Pump (Temporary), Ready / Untap",0,""],["Vanguard Armory","Gear","Order",7,1,"Value","Token Generation, Card Advantage",0,""],["Harnessed Dragon","Unit","Order",8,2,"Control","Removal",0,""],["Remember the Fallen","Spell","Order",8,2,"Value, Ramp","Cost Reduction, Recursion, Card Advantage",0,""],["Rift Herald","Unit","Order",8,1,"Aggro / Tempo, Value","Card Selection, Mobility, Death Trigger",0,""],["Trove Golem","Unit","Order",8,2,"Value, Ramp","Ramp, Token Generation, Card Advantage",0,""],["Mordekaiser, Dominating","Unit","Order",9,2,"Control","Removal, Gear Removal, Discard",0,"Champion"],["Party Crasher","Unit","Order",9,1,"Ramp","Cost Reduction, Protection",0,""],["The Ruination","Spell","Order",9,3,"Control","Board Wipe",0,""],["Atakhan","Unit","Order",10,3,"Aggro / Tempo, Ramp","Cost Reduction, Mobility, Aggro, Sacrifice",0,""],["Lightning Rush","Spell","Order / Chaos",1,0,"Value","Card Selection, Recursion, Self-Mill / Trash, Card Advantage",0,"Signature"]],"l":[["Evelynn, Agony's Embrace","Body / Chaos",0],["Sivir, Battle Mistress","Body / Chaos",0],["Miss Fortune, Bounty Hunter","Body / Chaos",0],["Kha'Zix, Voidreaver","Body / Chaos",0],["Jarvan IV, Exemplar of Demacia","Body / Order",0],["Fiora, Grand Duelist","Body / Order",0],["Poppy, Keeper of the Hammer","Body / Order",0],["Ambessa, Matriarch of War","Body / Order",0],["Garen, Might of Demacia, Starter","Body / Order",0],["Sett, The Boss","Body / Order",0],["Lee Sin, Blind Monk","Calm / Body",0],["Jax, Grandmaster at Arms","Calm / Body",0],["K'Sante, Pride of Nazumah","Calm / Body",0],["Master Yi, Wuju Bladesman, Starter","Calm / Body",0],["Master Yi, Wuju Master","Calm / Body",0],["Irelia, Blade Dancer","Calm / Chaos",0],["Vex, Gloomist","Calm / Chaos",0],["Riven, The Exile","Calm / Chaos",0],["Yasuo, Unforgiven","Calm / Chaos",0],["Lillia, Bashful Bloom","Calm / Mind",0],["Nasus, Curator of the Sands","Calm / Mind",0],["Ornn, Fire Below the Mountain","Calm / Mind",0],["Orianna, Lady of Clockwork","Calm / Mind",0],["Ahri, Nine-Tailed Fox","Calm / Mind",0],["Azir, Emperor of the Sands","Calm / Order",0],["Shen, Eye of Twilight","Calm / Order",0],["Ivern, Green Father","Calm / Order",0],["Leona, Radiant Dawn","Calm / Order",0],["Renekton, Butcher of the Sands","Fury / Body",0],["Rengar, Pridestalker","Fury / Body",0],["Lucian, Purifier","Fury / Body",0],["Volibear, Relentless Storm","Fury / Body",0],["Akali, Rogue Assassin","Fury / Calm",0],["Pyke, Bloodharbor Ripper","Fury / Chaos",0],["Annie, Dark Child, Starter","Fury / Chaos",0],["Draven, Glorious Executioner","Fury / Chaos",0],["Yordle, Ziggs, Hexplosives Expert","Fury / Chaos",0],["Jinx, Loose Cannon","Fury / Chaos",0],["Zed, Master of Shadows","Fury / Chaos",0],["Ekko, Boy Who Shattered Time","Fury / Mind",0],["Kai'Sa, Daughter of the Void","Fury / Mind",0],["Rumble, Mechanized Menace","Fury / Mind",0],["Jhin, Virtuoso","Fury / Mind",0],["Darius, Hand of Noxus","Fury / Order",0],["Mordekaiser, Iron Revenant","Fury / Order",0],["Vi, Piltover Enforcer","Fury / Order",0],["Rek'Sai, Void Burrower","Fury / Order",0],["Jayce, Defender of Tomorrow","Mind / Body",0],["Ezreal, Prodigal Explorer","Mind / Chaos",0],["Diana, Scorn of the Moon","Mind / Chaos",0],["Mel, Soul's Reflection","Mind / Chaos",0],["Teemo, Swift Scout","Mind / Chaos",0],["Renata Glasc, Chem-Baroness","Mind / Order",0],["LeBlanc, Deceiver","Mind / Order",0],["Viktor, Herald of the Arcane","Mind / Order",0],["Lux, Lady of Luminosity, Starter","Mind / Order",0],["Seraphine, Starry-Eyed Songstress","Mind / Order",0],["Yordle, Kennen, Heart of the Tempest","Order / Chaos",0]]}</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+// Card pool from riftbound_cards_by_type (3).xlsx: [name,type,domain,energy,power,role,tags,banned,subtype]
+let POOLRAW={c:[],l:[]};try{POOLRAW=JSON.parse($('pool').textContent)}catch(e){}
+const POOL=POOLRAW.c.map(r=>({name:r[0],type:r[1],domain:r[2],energy:+r[3]||0,power:+r[4]||0,role:r[5],tags:r[6],banned:!!r[7],sub:r[8]}));
+const LEGENDS=POOLRAW.l.map(r=>({name:r[0],domain:r[1],banned:!!r[2]})).filter(l=>!l.banned).sort((a,b)=>a.name.localeCompare(b.name));
+const CARDS=POOL.filter(c=>!c.banned);
+const DOMS=['Body','Calm','Chaos','Fury','Mind','Order'];
+const S={seat:0,pt:2,pp:1,pe:4,pd:0,px:6,ap:0,da:3,db:0,ra:6,pdom:0,pair:1,dn:39,dk:3,dq:1,dt:2,dm:1,dx:0,dseat:0};
+const nums=['pt','pp','pe','pd','px','dn','dk','dq','dt'];
+let view='power';
+const fmt=(x,d=2)=>(+x.toFixed(d)).toString();
+const pct=x=>(x*100).toFixed(1)+'%';
+
+// load state from ?query (works when self-hosted)
+try{const q=new URLSearchParams(location.search);for(const k in S){if(q.has(k)){const v=parseFloat(q.get(k));if(!isNaN(v))S[k]=v}}}catch(e){}
+
+function save(){
+  try{const q=new URLSearchParams();for(const k in S)q.set(k,S[k]);history.replaceState(null,'','?'+q+'#'+view)}catch(e){}
+}
+function link(){
+  const q=new URLSearchParams();for(const k in S)q.set(k,S[k]);
+  let base='';try{base=location.origin+location.pathname}catch(e){}
+  return base+'?'+q+'#'+view;
+}
+
+/* ---------- Power ---------- */
+// Data from "Power price website handoff" (9 Dec 2026): 15 domain pairs x 1,000 games x both seats, X = 6 unless noted.
+const E=(k,s,D)=>Math.max(0,Math.min(12,2*k+s-D));
+const _=null;
+const MU=[ // MU[seat][min(D,3)][turn-1], turns 1..6
+ [[2.62,2.16,1.62,1.23,0.80,0],[_,3.60,2.20,1.30,0.63,0],[_,_,2.75,1.63,0.80,0],[_,_,_,1.57,0.76,0]],
+ [[1.59,1.17,0.87,0.44,0,0],[3.24,2.40,1.44,0.93,0.58,0],[_,2.97,1.57,0.93,0.32,0],[_,_,2.32,1.30,0.67,0]]];
+const FF=[[0.574,0.641,0.590,0.622,0.388],[0.618,0.716,0.650,0.428,0.238]]; // f_s(t+1) for t=1..5
+const LX={6:[[4.56,3.38,2.74,1.98],[2.57,1.64,1.33,1.04]],7:[[2.65,2.13,1.36,1.19],[1.25,0.92,0.71]],8:[[1.30,1.01,0.76,0.65],[0.73,0.54,0.41]],9:[[0.76,0.54,0.40,0.29],[0.41,0.30,0.20]]};
+const CARDB={6:[6.16,5.17],7:[5.38,4.71],8:[4.84,4.42],9:[4.45,4.23]};
+const PAIRS=[ // name, f1st, λ1st, 1st Power 1st, 2nd Power 1st, card B 1st, f2nd, λ2nd, 1st Power 2nd, card B 2nd
+ ['Calm / Chaos',0.63,2.86,1.81,3.22,5.81,0.72,1.15,0.83,4.83],['Calm / Fury',0.63,2.90,1.82,3.15,5.83,0.73,1.36,0.99,4.99],
+ ['Calm / Mind',0.61,3.23,1.96,3.70,5.96,0.74,1.53,1.13,5.13],['Body / Calm',0.60,3.32,2.00,3.39,6.00,0.73,1.37,1.01,5.01],
+ ['Chaos / Mind',0.65,3.08,2.02,3.72,6.02,0.71,1.55,1.10,5.10],['Chaos / Fury',0.65,3.25,2.12,3.20,6.12,0.71,1.46,1.04,5.04],
+ ['Body / Chaos',0.62,3.46,2.16,3.82,6.16,0.69,1.55,1.07,5.07],['Fury / Mind',0.63,3.47,2.18,3.75,6.18,0.73,1.71,1.25,5.25],
+ ['Calm / Order',0.64,3.48,2.23,3.60,6.23,0.72,1.70,1.22,5.22],['Body / Fury',0.64,3.50,2.25,3.87,6.25,0.72,1.61,1.16,5.16],
+ ['Chaos / Order',0.65,3.48,2.28,3.44,6.28,0.70,1.73,1.21,5.21],['Body / Mind',0.65,3.51,2.29,4.11,6.29,0.72,1.98,1.42,5.42],
+ ['Fury / Order',0.67,3.55,2.37,3.76,6.37,0.71,1.87,1.34,5.34],['Mind / Order',0.64,3.85,2.45,3.75,6.45,0.69,2.04,1.40,5.40],
+ ['Body / Order',0.68,3.69,2.52,3.76,6.52,0.71,1.93,1.37,5.37]].map(r=>({name:r[0],key:r[0].split(' / ').sort().join('|'),f:[r[1],r[6]],l:[r[2],r[7]],m1:[r[3],r[8]],m2:[r[4],null],b:[r[5],r[9]]}));
+const OE=[[[0.52,0.95,1.11,1.40,1.23,1.53,1.22,1.00],[0.29,0.98,1.37,1.87,1.86,2.42,2.11,1.82]],[[0.62,1.07,1.00,0.97,1.14,1.19,1.01,0.78],[0.43,1.21,1.55,1.64,2.01,2.02,2.16,1.56]]];
+const FILL=[['Going first: uses every rune',[57,63,58,63,40]],['  with one card',[47,34,16,10,7]],['  with two or more',[10,29,41,53,33]],['  of which two odd cards',[7,19,19,19,11]],['Going second: uses every rune',[62,71,56,44,25]]];
+const curPair=()=>!S.ap||DOMS[S.da]===DOMS[S.db]?null:PAIRS.find(p=>p.key===[DOMS[S.da],DOMS[S.db]].sort().join('|'));
+const tau=(e,s,D)=>Math.max(1,Math.ceil((e-s+D)/2));
+const Tstar=(s,D)=>Math.floor((12+D-s)/2);
+function lam(s,t,X,pair){if(X===6&&t===2&&pair)return pair.l[s];const r=LX[X]?.[s];return r&&t>=1&&t<=r.length?r[t-1]:null}
+function fOf(s,t,pair){if(t===2&&pair)return pair.f[s];return t>=1&&t<=5?FF[s][t-1]:null}
+function rule5(e,P,s,t,X,pair){if(!P)return{v:e,l:0,f:0};if(t>=6)return{v:e,l:0,f:0};const l=lam(s,t,X,pair),f=fOf(s,t,pair);if(l==null||f==null)return null;return{v:e+l*(Math.floor(P/2)+(P%2)*f),l,f}}
+// Power price: sum of marginal prices mu_s(t, D+j). Falls back to formula 5 when a state has too few games or X != 6.
+function priceOf(P,s,t,D,X,pair){
+  if(!P)return{pi:0,parts:[],how:'none'};
+  if(t>=6)return{pi:0,parts:[],how:'free'};
+  if(X===6){const parts=[];let ok=true;
+    for(let j=0;j<P;j++){const d=Math.min(3,D+j);let v=MU[s][d][t-1],src='all pairs';
+      if(t===2&&pair){if(d===0){v=pair.m1[s];src=pair.name}else if(d===1&&s===0){v=pair.m2[0];src=pair.name}}
+      if(v==null){ok=false;break}parts.push({d,v,src})}
+    if(ok)return{pi:parts.reduce((a,x)=>a+x.v,0),parts,how:'mu'};
+    const r=rule5(0,P,s,t,X,pair);return r?{pi:r.v,parts:[],how:'rule-missing'}:{pi:null,parts:[],how:'none-data'};
+  }
+  const r=rule5(0,P,s,t,X,null);if(r)return{pi:r.v,parts:[],how:'rule-x'};
+  const up=priceOf(P,s,t,D,6,pair);return{pi:up.pi,parts:up.parts,how:'upper'};
+}
+function realCost(c,s,X,pair){ // play on the first turn with enough runes for Energy and Power
+  const e=+c.energy||0,P=+c.power||0;if(e>12||P>12)return null;
+  let t=tau(e,s,0);while(E(t,s,0)<P)t++;
+  const pr=priceOf(P,s,t,0,X,pair);return pr.pi==null?null:{v:e+pr.pi,t,pr};
+}
+const runesSeen=(t,s)=>Math.min(12,2*t+s);
+const domP=(t,s,K,p)=>atLeast(p,runesSeen(t,s),12,K);
+function cardDoms(c){return String(c.domain||'').split(/[\/,;|&+]| and /i).map(x=>x.trim().toLowerCase()).filter(Boolean)}
+function pairK(c){ // runes in the deck that can pay this card's Power, or null if the card is outside the pair
+  const ds=cardDoms(c),A=DOMS[S.da].toLowerCase(),B=DOMS[S.db].toLowerCase();
+  if(!ds.length)return 12;
+  if(!ds.every(d=>d===A||d===B||d==='colorless'||d==='colourless'))return null;
+  let K=0;if(ds.includes(A))K+=S.ra;if(ds.includes(B)&&B!==A)K+=12-S.ra;return ds.some(d=>d==='colorless'||d==='colourless')&&!K?12:K;
+}
+function domain(s,t,p){
+  const A=DOMS[S.da],B=DOMS[S.db],dn=S.pdom?B:A,K=S.pdom?12-S.ra:S.ra;
+  $('pdA').textContent=A;$('pdB').textContent=B;
+  $('dom-h').textContent=`Domain check: ${p} ${dn} rune${p===1?'':'s'}`;
+  if(p===0){$('dom-say').textContent='No Power, so the rune split doesn\'t matter for this card.';$('dom-bars').innerHTML='';return}
+  const ps=[];for(let k=1;k<=8;k++)ps[k]=domP(k,s,K,p);
+  const sure=ps.findIndex((v,i)=>i&&v>0.99995);
+  $('dom-say').textContent=K<p?`You only run ${K} ${dn} rune${K===1?'':'s'}, so you can never pay ${p} ${dn} Power.`
+    :`${K} of your 12 runes are ${dn}. On turn ${t} you have at least ${p} of them on the board ${pct(ps[t])} of the time${sure>0?`, and every time from turn ${sure}`:''}. Runes come out of the rune deck in random order, so you can be short early even with a big split.`;
+  $('dom-bars').innerHTML=ps.slice(1).map((v,i)=>`<div class="bar${i+1===t?' sel':''}" title="Turn ${i+1}: ${pct(v)}"><span class="t">Turn ${i+1}</span><div class="rail"><div class="fill" style="width:${(v*100).toFixed(2)}%"></div></div><span class="v">${pct(v)}</span></div>`).join('');
+}
+function pureTable(s,D,tc,pc,X){
+  let h='<thead><tr><th>Turn paid</th>'+[1,2,3,4].map(p=>`<th>${p} Power</th>`).join('')+'</tr></thead><tbody>';
+  for(let t=1;t<=6;t++){
+    h+=`<tr><td>Turn ${t}</td>`;
+    for(let p=1;p<=4;p++){
+      const cur=t===tc&&p===pc?' class="cur"':'';
+      if(p>E(t,s,D)){h+=`<td${cur}>–</td>`;continue}
+      let lost=0,last=0;for(let k=t+1;k<=14;k++){const d=E(k,s,D)-E(k,s,D+p);if(d>0){if(k<=X)lost+=d;last=k}}
+      h+=`<td${cur}><span class="n">${lost}</span> <span class="w">${!last?'free':last+1>X?'game ends first':'full by T'+(last+1)}</span></td>`;
+    }
+    h+='</tr>';
+  }
+  $('pure-t').innerHTML=h+'</tbody>';
+  $('pure-cap').textContent=`${s?'Going second':'Going first'}${D?`, with ${D} rune${D>1?'s':''} already missing`:''}, game ending on your turn ${X}. The last turn a recycled rune is missed is T* = ⌊(12 + D − s) / 2⌋ = ${Tstar(s,D)} (for one more rune, D + 1).`;
+}
+function tables(s,t,D,P,X,e,pair){
+  // mu table
+  const used=new Set();if(X===6&&P&&t<6)for(let j=0;j<P;j++)used.add(Math.min(3,D+j)+'-'+t);
+  let h=`<thead><tr><th>${s?'Going second':'Going first'}</th>${[1,2,3,4,5,6].map(k=>`<th>T${k}</th>`).join('')}</tr></thead><tbody>`;
+  ['D = 0','D = 1','D = 2','D ≥ 3'].forEach((lab,d)=>{h+=`<tr><td>${lab}</td>${MU[s][d].map((v,i)=>`<td${used.has(d+'-'+(i+1))?' class="cur"':''}>${v==null?'–':fmt(v)}</td>`).join('')}</tr>`});
+  h+=`<tr><td>f (next turn)</td>${[0,1,2,3,4,5].map(i=>`<td>${i<5?fmt(FF[s][i],3):''}</td>`).join('')}</tr>`;
+  h+=`<tr><td><b>λ</b></td>${[0,1,2,3,4,5].map(i=>`<td><b>${i<4?fmt(LX[6][s][i]):''}</b></td>`).join('')}</tr></tbody>`;
+  $('mu-t').innerHTML=h;
+  // X table
+  h=`<thead><tr><th>Game ends on your turn</th><th>First T1</th><th>T2</th><th>T3</th><th>T4</th><th>Second T1</th><th>T2</th><th>T3</th><th>Card B first</th><th>Card B second</th></tr></thead><tbody>`;
+  for(const x of [6,7,8,9]){const r=LX[x];const cell=(ss,i)=>`<td${x===X&&ss===s&&i+1===t?' class="cur"':''}>${r[ss][i]!=null?fmt(r[ss][i]):'–'}</td>`;
+    h+=`<tr${x===X?' style="font-weight:700"':''}><td>${x}${x===6?' (baseline)':''}</td>${[0,1,2,3].map(i=>cell(0,i)).join('')}${[0,1,2].map(i=>cell(1,i)).join('')}<td>${fmt(CARDB[x][0])}</td><td>${fmt(CARDB[x][1])}</td></tr>`}
+  $('x-t').innerHTML=h+'</tbody>';
+  // pairs
+  const rows=PAIRS.map(p=>({n:p.name,v:p.b[s],me:pair&&p.key===pair.key})).concat([{n:'All pairs',v:CARDB[6][s],all:1}]).sort((a,b)=>a.v-b.v);
+  const mx=Math.max(...rows.map(r=>r.v-4));
+  $('pair-bars').innerHTML=rows.map(r=>`<div class="bar${r.me?' sel':''}" title="${r.n}: ${fmt(r.v)}" style="grid-template-columns:9.5em minmax(0,1fr) 4em"><span class="t">${r.all?'<b>All pairs</b>':esc(r.n)}</span><div class="rail"><div class="fill" style="width:${((r.v-4)/mx*100).toFixed(1)}%${r.all?';background:var(--mute)':''}"></div></div><span class="v">${fmt(r.v)}</span></div>`).join('');
+  $('pair-p').firstChild.textContent=`Real cost of card B (4 Energy, 1 Power) played on turn 2, ${s?'going second':'going first'}, by domain pair. The bar is the Power part, above the 4 Energy. `;
+  // odd/even
+  h=`<thead><tr><th>Energy cost</th>${[1,2,3,4,5,6,7,8].map(k=>`<th>${k}</th>`).join('')}</tr></thead><tbody>`;
+  ['Going first','Going second'].forEach((lab,ss)=>[0,1].forEach(pi=>{h+=`<tr${ss===s?' style="font-weight:600"':''}><td>${lab}, ${pi+1} Power</td>${OE[ss][pi].map((v,i)=>`<td${ss===s&&pi+1===P&&i+1===e?' class="cur"':''}>${fmt(v)}</td>`).join('')}</tr>`}));
+  $('oe-t').innerHTML=h+'</tbody>';
+  h=`<thead><tr><th>Your turn</th>${[2,3,4,5,6].map(k=>`<th>T${k}</th>`).join('')}</tr></thead><tbody>`+FILL.map(([l,v])=>`<tr><td>${l.startsWith('  ')?'&nbsp;&nbsp;&nbsp;'+esc(l.trim()):esc(l)}</td>${v.map((x,i)=>`<td${(l.startsWith('Going second')?1:l.startsWith('  ')||l.startsWith('Going first')?0:-1)===s&&i+2===t+1&&!l.startsWith('  ')?' class="cur"':''}>${x}%</td>`).join('')}</tr>`).join('');
+  $('fill-t').innerHTML=h+'</tbody>';
+}
+function moment(s,t,D,X,pair){
+  const l=t<6?lam(s,t,X,pair):0,f=fOf(s,t,pair),mu=X===6?(t>=6?0:priceOf(1,s,t,D,6,pair)):null;
+  const cells=[[l==null?'–':fmt(l),'λ, price of a late turn','How much falling a turn behind costs right now.'],
+    [f==null||t>=6?'–':fmt(f,2),'f, full-turn chance','How likely next turn uses every rune.'],
+    [mu==null||mu.pi==null||mu.how!=='mu'&&mu.how!=='free'?'–':fmt(mu.pi),`μ, next Power price${D?` (D = ${D})`:''}`,'What one more Power costs, given what you\'ve already recycled.']];
+  $('p-moment').innerHTML=cells.map(([v,lab,tip])=>`<div class="kstat" title="${tip}"><b>${v}</b><span>${lab}</span></div>`).join('');
+}
+function power(){
+  const s=S.seat,t=S.pt,P=S.pp,D=S.pd,X=S.px,e=S.pe,pair=curPair();
+  const seatW=s?'going second':'going first';
+  const R=E(t,s,D);
+  pureTable(s,D,t,P,X);domain(s,t,P);tables(s,t,D,P,X,e,pair);
+  if(P>R||e>R){
+    $('p-big').textContent='–';$('p-pi').textContent='–';moment(s,t,D,X,pair);
+    $('p-say').textContent=`On your turn ${t} ${seatW}${D?` with ${D} rune${D>1?'s':''} missing`:''} you have ${R} rune${R===1?'':'s'}, so you can't pay ${e} Energy and ${P} Power yet. The first turn you can is turn ${Math.max(tau(e,s,D),tau(P,s,D))}.`;
+    $('p-track').innerHTML='';$('p-live').innerHTML=`Runes on turn ${t}: R = min(12, 2×${t} + ${s} − ${D}) = <b>${R}</b>.`;$('p-steps').innerHTML='';
+    return;
+  }
+  const pr=priceOf(P,s,t,D,X,pair),r5=rule5(e,P,s,t,X,pair);
+  const V=pr.pi==null?null:e+pr.pi;
+  $('p-big').textContent=V==null?'–':fmt(V);
+  $('p-pi').textContent=pr.pi==null?'–':(pr.how==='upper'?'≤ ':'')+fmt(pr.pi);
+  moment(s,t,D,X,pair);
+  const src=pr.parts.some(x=>x.src!=='all pairs')?`${pair.name} prices`:'the average over all 15 pairs';
+  let say;
+  if(!P)say=`No Power, no recycled rune: the card costs its ${e} Energy.`;
+  else if(pr.how==='free')say=`Free. By your turn ${t} all 12 runes are out, so a recycled rune comes straight back.`;
+  else if(pr.how==='mu')say=`This ${e} Energy, ${P} Power card, played on your turn ${t} ${seatW}${D?` with ${D} rune${D>1?'s':''} already recycled`:''}, costs ${fmt(V)}. Its Power tax is ${fmt(pr.pi)} (${src}, game ends on your turn 6).${P>1?' Each extra Power costs more than the last.':''} You don't pay the tax this turn: it's the Energy you lose on later turns while those runes are missing.`;
+  else if(pr.how==='rule-missing')say=`Too few simulated games reached this state, so this uses the rule of thumb (formula 5): ${fmt(pr.pi)} Energy for the Power.`;
+  else if(pr.how==='rule-x')say=`With the game ending on your turn ${X}, the Power costs about ${fmt(pr.pi)} Energy (formula 5 with λ for X = ${X}). Marginal prices were only measured for X = 6, so runes already missing (D) aren't counted here.`;
+  else if(pr.how==='upper')say=`No λ was measured for turn ${t} with X = ${X}. A longer game only makes Power cheaper, so the X = 6 price, ${fmt(pr.pi)}, is an upper bound.`;
+  else say='No data for this state.';
+  $('p-say').textContent=say;
+
+  // rune track
+  const Ts=Tstar(s,D+P);let h='';
+  for(let k=1;k<=8;k++){
+    const a=E(k,s,D),b=k>t?E(k,s,D+P):a,gone=k<=X?a-b:0,have=k<=X?b:a;let pips='';
+    for(let i=0;i<12;i++){let cl='';if(i<have)cl='k';else if(i<have+gone)cl='l';if(k===t&&P&&i>=a-P&&i<a)cl='p';pips+=`<i class="pip ${cl}"></i>`}
+    const tag=k===X?'<span class="tag b">game ends</span>':k>X?'<span class="t">over</span>':`<span class="t">${have} R</span>`;
+    h+=`<div class="trow${k===t?' paid':''}"${k>X?' style="opacity:.4"':''}><span class="t">Turn ${k}</span><div class="pips">${pips}</div>${tag}</div>`;
+  }
+  $('p-track').innerHTML=h;
+
+  const parts=pr.parts.map(x=>`μ(${t}, ${x.d}) = ${fmt(x.v)}${x.src!=='all pairs'?` <span class="sub">(${esc(x.src)})</span>`:''}`).join(' + ');
+  $('p-live').innerHTML=!P?`Converted cost V = E = <b>${e}</b>. Power tax π = 0.`:
+    `${pr.how==='mu'?`Power tax π = ${parts} = <b>${fmt(pr.pi)}</b>.`:pr.how==='free'?'Power tax π = <b>0</b> (turn 6 or later).':`Power tax π ≈ <b>${pr.pi==null?'–':fmt(pr.pi)}</b>.`} Converted cost V = E + π = ${e} + ${pr.pi==null?'–':fmt(pr.pi)} = <b>${V==null?'–':fmt(V)}</b>.`+
+    (r5&&P&&t<6?`<br>Rule of thumb: ${e} + λ ${fmt(r5.l)} × [⌊${P}/2⌋ + (${P} mod 2) × f ${fmt(r5.f,3)}] = <b>${fmt(r5.v)}</b>.`:'');
+  const row=(f)=>[1,2,3,4,5,6,7,8].map(k=>String(f(k)).padStart(3)).join('');
+  $('p-steps').innerHTML=`
+<li>Runes in play: R(k) = min(12, 2k + ${s} − D)<span class="eq">turn ${row(k=>k)}\nR    ${row(k=>E(k,s,D))}\nR′   ${row(k=>k>t?E(k,s,D+P):E(k,s,D))}</span>R′ is with the ${P} rune${P===1?'':'s'} recycled on turn ${t}.</li>
+<li>First turn this card fits: τ = max(1, ⌈(${e} − ${s} + ${D}) / 2⌉) = ${tau(e,s,D)}.</li>
+<li>Last turn a recycled rune is missed: T* = ⌊(12 + ${D+P} − ${s}) / 2⌋ = ${Ts}. The game ends on your turn ${X}, so the rune can cost you on turns ${t+1} to ${Math.min(Ts,X)}${Math.min(Ts,X)<=t?' (none)':''}.</li>
+${P&&pr.how==='mu'?`<li>Each Power pays the next marginal price as D climbs: ${parts}.</li>`:''}
+${r5&&P&&t<6?`<li>Rule of thumb, formula 5: 2 recycled runes always cost the next turn a play (λ = ${fmt(r5.l)}); a single one only when next turn uses every rune (f = ${fmt(r5.f,3)}).</li>`:''}`;
+}
+/* ---------- Draw ---------- */
+const lf=[0];for(let i=1;i<=200;i++)lf[i]=lf[i-1]+Math.log(i);
+const C=(n,k)=>k<0||k>n?0:Math.exp(lf[n]-lf[k]-lf[n-k]);
+const hyp=(x,n,N,K)=>C(K,x)*C(N-K,n-x)/C(N,n);
+function atLeast(need,n,N,K){if(need<=0)return 1;let s=0;for(let x=need;x<=Math.min(n,K);x++)s+=hyp(x,n,N,K);return s}
+function drawP(t,N,K,need,mull,extra){
+  const d=t+extra,rows=[];let P=0;
+  for(let h=0;h<=Math.min(4,K);h++){
+    const ph=hyp(h,4,N,K);if(ph===0)continue;
+    let m=0,pr=1,n=0;
+    if(h<need){m=mull?Math.min(2,4-h):0;n=m+d;pr=atLeast(need-h,n,N-4,K-h)}
+    rows.push({h,ph,m,n,pr,c:ph*pr});P+=ph*pr;
+  }
+  return{P,rows};
+}
+function draw(){
+  const N=S.dn,K=Math.min(S.dk,N),need=Math.min(S.dq,K),mull=!!S.dm,extra=S.dx&&S.dseat?1:0;
+  const ps=[];for(let t=1;t<=8;t++)ps[t]=drawP(t,N,K,need,mull,extra).P;
+  const sel=S.dt,cur=drawP(sel,N,K,need,mull,extra);
+  const name=need===1?'a copy':`${need} copies`;
+  $('d-big').textContent=pct(cur.P);
+  $('d-bigsub').textContent=`chance of ${name} in hand by turn ${sel}`;
+  const t80=ps.findIndex((v,i)=>i&&v>=.8),t90=ps.findIndex((v,i)=>i&&v>=.9);
+  const when=(x,v)=>x>0?`${v} on turn ${x}`:`${v} after turn 8`;
+  $('d-say').textContent=`With ${K} cop${K>1?'ies':'y'} in ${N}, the odds pass ${when(t80,'80%')} and ${when(t90,'90%')}.`;
+  $('d-bars').innerHTML=ps.slice(1).map((v,i)=>`<div class="bar${i+1===sel?' sel':''}" title="Turn ${i+1}: ${pct(v)}"><span class="t">Turn ${i+1}</span><div class="rail"><div class="fill" style="width:${(v*100).toFixed(2)}%"></div><div class="ref" style="left:80%" aria-hidden="true"></div></div><span class="v">${pct(v)}</span></div>`).join('');
+  const seen=4+sel+extra;
+  $('d-live').innerHTML=`By turn <b>${sel}</b> you have seen <b>${seen}</b> cards${mull?' plus up to 2 mulligan replacements':''}. Miss chance in the opening 4 alone: <b>${pct(1-atLeast(need,4,N,K))}</b>. After the mulligan and ${sel+extra} draw${sel+extra>1?'s':''}: <b>${pct(1-cur.P)}</b>. So you have it <b>${pct(cur.P)}</b> of the time.`;
+  $('d-stepsintro').textContent=`Split on how many copies (h) land in the opening 4 of ${N}. When h is short of ${need}, set aside m non-copies and draw m + ${sel+extra} fresh cards from the ${N-4} left, which hold ${K}−h copies.`;
+  $('d-table').innerHTML=`<thead><tr><th>Copies in opening 4</th><th>P(this hand)</th><th>Mulligan</th><th>Fresh cards</th><th>P(find the rest)</th><th>Contribution</th></tr></thead><tbody>${cur.rows.map(r=>`<tr><td>${r.h}</td><td>${pct(r.ph)}</td><td>${r.h>=need?'keep':r.m}</td><td>${r.h>=need?'–':r.n}</td><td>${r.h>=need?'100%':pct(r.pr)}</td><td>${pct(r.c)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td></td><td></td><td></td><td></td><td><b>${pct(cur.P)}</b></td></tr></tbody>`;
+  $('d-stepsend').textContent=`Each row multiplies P(this hand) by P(find the rest); the total adds the rows. The purple line on each bar marks 80%.`;
+  // dynamic takeaways
+  const more=K<N?drawP(sel,N,K+1,need,mull,extra).P:cur.P;
+  const less=K>need?drawP(sel,N,K-1,need,mull,extra).P:0;
+  const noM=drawP(sel,N,K,need,false,extra).P;
+  $('d-take').innerHTML=`
+<li><b>One more copy</b> (${K+1}) raises turn-${sel} odds from ${pct(cur.P)} to ${pct(more)}, +${fmt((more-cur.P)*100,1)} points.</li>
+<li><b>One fewer copy</b> (${K-1}) drops them to ${pct(less)}, −${fmt((cur.P-less)*100,1)} points. Cuts cost more than adds gain when copies are few.</li>
+<li><b>The mulligan is worth ${fmt((drawP(sel,N,K,need,true,extra).P-noM)*100,1)} points</b> here: ${pct(noM)} without it.</li>
+<li><b>Deck size:</b> at ${N+5} cards the same copies give ${pct(drawP(sel,N+5,K,need,mull,extra).P)}. Every card over 39 dilutes your key cards.</li>`;
+}
+
+/* ---------- Card list ---------- */
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+let imported=[];
+let sortK='converted',sortD=1;
+function converted(c,s){const r=realCost(c,s,S.px,curPair());return r?+r.v.toFixed(2):null}
+function parseCSV(txt){
+  txt=txt.replace(/\r/g,'').trim();if(!txt)return[];
+  const first=txt.split('\n')[0];const sep=first.includes('\t')?'\t':(first.split(';').length>first.split(',').length?';':',');
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<txt.length;i++){const ch=txt[i];
+    if(q){if(ch==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch==='"')q=true;else if(ch===sep){row.push(f);f=''}else if(ch==='\n'){row.push(f);rows.push(row);row=[];f=''}else f+=ch}
+  row.push(f);rows.push(row);
+  const h=rows[0].map(x=>x.trim().toLowerCase());
+  const col=names=>h.findIndex(x=>names.includes(x));
+  const ix={type:col(['type','card type','cardtype']),name:col(['name','card name','card']),domain:col(['domain','domains','color','colour']),energy:col(['energy','energy cost','cost']),power:col(['power','power cost'])};
+  if(ix.name<0)throw new Error('No "name" column found in the header row.');
+  return rows.slice(1).filter(r=>r.some(x=>x.trim())).map(r=>{const g=k=>ix[k]>=0?(r[ix[k]]??'').trim():'';
+    const n=v=>{const x=parseFloat(v);return isNaN(x)?0:x};
+    return{type:g('type'),name:g('name'),domain:g('domain'),energy:n(g('energy')),power:n(g('power'))}});
+}
+function storeCards(){}
+function cards(){
+  const s=S.seat,all=CARDS.concat(imported).map(c=>{
+    const e=+c.energy||0,p=+c.power||0,need=Math.max(e,p),K=pairK(c);let odds=null;
+    if(K!==null&&need<=12){let t=1;while(E(t,s,0)<need)t++;odds=p?domP(t,s,K,p):1}
+    const conv=converted(c,s);return{...c,converted:conv,tax:conv==null?null:+(conv-(+c.energy||0)).toFixed(2),inpair:K!==null,odds}});
+  $('c-basis').textContent=`${all.length} card${all.length===1?'':'s'}. Converted cost V = Energy cost + Power tax, with each card played on the first turn it can come down, ${s?'going second':'going first'}, no runes already recycled, game ending on your turn ${S.px}, ${curPair()?curPair().name+' prices on turn 2':'all pairs'}. "Right runes on curve" is the chance you have enough ${DOMS[S.da]} or ${DOMS[S.db]} runes of the card's domain that turn.`;
+  $('c-empty').hidden=all.length>0;$('c-wrap').hidden=all.length===0;
+  if(!all.length){$('c-table').innerHTML='';return}
+  const q=($('cq').value||'').toLowerCase();
+  const rows=all.filter(c=>(!q||[c.name,c.type,c.domain].join(' ').toLowerCase().includes(q))&&(!S.pair||c.inpair));
+  rows.sort((a,b)=>{let x=a[sortK],y=b[sortK];if(x==null)x=sortK==='odds'?-1:99;if(y==null)y=sortK==='odds'?-1:99;
+    return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)))*sortD});
+  const cols=[['type','Card type'],['name','Name'],['domain','Domain'],['energy','Energy cost'],['power','Power cost'],['converted','Converted cost V'],['tax','Power tax π'],['odds','Right runes on curve']];
+  $('c-table').innerHTML=`<thead><tr>${cols.map(([k,l])=>`<th aria-sort="${k===sortK?(sortD>0?'ascending':'descending'):'none'}"><button type="button" data-s="${k}">${l}</button></th>`).join('')}</tr></thead><tbody>${rows.map(c=>`<tr><td>${esc(c.type)}</td><td>${esc(c.name)}</td><td>${esc(c.domain)}</td><td>${esc(c.energy)}</td><td>${esc(c.power)}</td><td class="cv">${c.converted==null?'–':esc(c.converted)}</td><td>${c.tax==null?'–':esc(c.tax)}</td><td>${!c.inpair?'not in pair':c.odds==null?'–':pct(c.odds)}</td></tr>`).join('')}</tbody>`;
+  if(!rows.length)$('c-table').innerHTML+=`<tbody><tr><td colspan="8">No cards match${q?` "${esc(q)}"`:''}${S.pair?` in ${DOMS[S.da]} / ${DOMS[S.db]}`:''}.</td></tr></tbody>`;
+}
+$('c-table').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;const k=b.dataset.s;if(k===sortK)sortD=-sortD;else{sortK=k;sortD=1}cards()});
+$('cq').addEventListener('input',cards);
+function doImport(replace,txt){const m=$('c-msg');try{const got=parseCSV(txt);imported=replace?got:imported.concat(got);storeCards();cards();m.textContent=`Imported ${got.length} card${got.length===1?'':'s'}.`}catch(err){m.textContent=err.message}}
+$('c-load').addEventListener('click',()=>doImport(true,$('c-text').value));
+$('c-add').addEventListener('click',()=>doImport(false,$('c-text').value));
+$('c-file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{$('c-text').value=t;doImport(true,t)});e.target.value=''});
+$('c-clear').addEventListener('click',()=>{imported=[];storeCards();cards();$('c-msg').textContent='List cleared.'});
+
+/* ---------- Deck calculator ---------- */
+const DECK=new Map(); // name -> copies. Memory only.
+const BYNAME=new Map(CARDS.map(c=>[c.name,c]));
+const norm=s=>String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'');
+const NORM=new Map();for(const c of CARDS){NORM.set(norm(c.name),c);const short=norm(c.name.split(',')[0]);NORM.set('~'+short,NORM.has('~'+short)?null:c)}
+const MAXC=39,MAXCOPY=3;
+function inPair(c){return pairK(c)!==null}
+function deckList(){return [...DECK].map(([n,w])=>({c:BYNAME.get(n),w})).filter(x=>x.c)}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+// Simulate your deck: 4-card hand, draw 1 a turn, channel 2 (3 on your first turn going second) from a shuffled
+// rune deck with your split. Each turn play the cards with the most total Energy the runes allow, Power paid in the
+// card's domain; recycled runes go to the bottom of the rune deck. No mulligans, no card text.
+function simDeck(list,s,ra,G){
+  const A=DOMS[S.da].toLowerCase(),B=DOMS[S.db].toLowerCase();
+  const cards=[];for(const {c,w} of list){const ds=cardDoms(c),ia=ds.includes(A),ib=ds.includes(B)&&B!==A,cl=!ds.length||ds.includes('colorless');
+    const dom=(ia&&ib)||cl?2:ia?0:ib?1:-1;for(let i=0;i<w;i++)cards.push({e:c.energy,p:c.power,dom})}
+  const full=[0,0,0,0,0,0,0,0],seen=[0,0,0,0,0,0,0,0];let strand=0,turns=0;
+  for(let g=0;g<G;g++){
+    const deck=shuffle(cards.slice()),runes=shuffle([...Array(12)].map((_,i)=>i<ra?0:1));
+    const hand=deck.splice(0,4),board=[0,0];
+    for(let k=1;k<=6;k++){
+      if(deck.length)hand.push(deck.shift());
+      for(let i=0;i<(k===1&&s?3:2)&&runes.length;i++)board[runes.shift()]++;
+      const R=board[0]+board[1];
+      const cand=hand.map((c,i)=>({...c,i})).filter(c=>c.dom>=0&&c.e<=R&&c.p<=R);
+      let best=null,bE=-1,bP=99;const m=cand.length;
+      for(let mask=0;mask<(1<<m);mask++){let se=0,sp=0,pa=0,pb=0,pf=0;
+        for(let j=0;j<m;j++)if(mask>>j&1){const c=cand[j];se+=c.e;sp+=c.p;if(c.dom===0)pa+=c.p;else if(c.dom===1)pb+=c.p;else pf+=c.p}
+        if(se>R||sp>R||pa>board[0]||pb>board[1]||pa+pb+pf>R)continue;
+        if(se>bE||(se===bE&&sp<bP)){bE=se;bP=sp;best={mask,pa,pb,pf}}}
+      seen[k]++;turns++;if(bE===R&&R>0)full[k]++;
+      // stranded: affordable in Energy, not in colour
+      if(hand.some((c,i)=>!(best&&cand.some((x,j)=>x.i===i&&best.mask>>j&1))&&c.dom>=0&&c.dom<2&&c.e<=R&&c.p<=R&&c.p>board[c.dom]))strand++;
+      if(best){
+        let {pa,pb,pf}=best;const rec=[];
+        for(;pa>0;pa--){board[0]--;rec.push(0)}for(;pb>0;pb--){board[1]--;rec.push(1)}
+        for(;pf>0;pf--){const d=board[0]>=board[1]?0:1;board[d]--;rec.push(d)}
+        runes.push(...rec);
+        const idx=cand.filter((x,j)=>best.mask>>j&1).map(x=>x.i).sort((x,y)=>y-x);for(const i of idx)hand.splice(i,1);
+      }
+    }
+  }
+  const f=full.map((v,k)=>seen[k]?v/seen[k]:null);
+  return{f,strand:turns?strand/turns:0};
+}
+let simCache={key:'',res:null},simTimer=0,baseCache={key:'',res:null};
+function baseline(s){ // same quick simulation on random 39-card decks from the pair's pool, 6/6 split
+  const key=`${s}|${S.da}|${S.db}`;if(baseCache.key===key)return baseCache.res;
+  const pool=CARDS.filter(inPair),f=[0,0,0,0,0,0,0,0];let st=0;const N=20;
+  for(let i=0;i<N;i++){const r=simDeck(shuffle(pool.slice()).slice(0,39).map(c=>({c,w:1})),s,6,100);for(let k=0;k<8;k++)f[k]+=(r.f[k]||0)/N;st+=r.strand/N}
+  baseCache={key,res:{f,strand:st}};return baseCache.res;
+}
+function deckTax(c,s,X,pair,fNext){ // formula 5 with a given f for next turn; falls back to the table price when λ isn't measured
+  const P=c.power,e=c.energy;let t=tau(e,s,0);while(E(t,s,0)<P)t++;
+  if(!P)return{t,pi:0};if(t>=6)return{t,pi:0};
+  const l=lam(s,t,X,pair);
+  if(l==null||fNext==null){const pr=priceOf(P,s,t,0,X,pair);return{t,pi:pr.pi,fixed:true}}
+  return{t,pi:l*(Math.floor(P/2)+(P%2)*fNext)};
+}
+function deck(){
+  const s=S.seat,X=S.px,pair=curPair(),list=deckList(),n=list.reduce((a,x)=>a+x.w,0);
+  const A=DOMS[S.da],B=DOMS[S.db];
+  let pa=0,pb=0;for(const {c,w} of list){const ds=cardDoms(c),ia=ds.includes(A.toLowerCase()),ib=ds.includes(B.toLowerCase());if(ia&&ib){pa+=w*c.power/2;pb+=w*c.power/2}else if(ia)pa+=w*c.power;else if(ib)pb+=w*c.power}
+  const sug=pa+pb?Math.round(12*pa/(pa+pb)):6;
+  $('ksug').textContent=`Use suggested split: ${A} ${sug} · ${B} ${12-sug}`;$('ksug').dataset.v=sug;
+  const pw=list.reduce((a,x)=>a+(x.c.power?x.w:0),0),pips=list.reduce((a,x)=>a+x.w*x.c.power,0);
+  const avgE=n?list.reduce((a,x)=>a+x.w*x.c.energy,0)/n:0;
+  const cv=[0,0,0,0,0,0,0,0,0];for(const {c,w} of list)cv[Math.min(8,c.energy)]+=w;const mx=Math.max(1,...cv);
+  $('k-curve').innerHTML=cv.map((v,i)=>`<div class="bar"><span class="t">${i===8?'8+':i} E</span><div class="rail"><div class="fill" style="width:${(v/mx*100).toFixed(1)}%"></div></div><span class="v">${v}</span></div>`).join('');
+  renderBox(n);renderFinder(n);
+  const key=[...DECK].sort().join(';')+`|${s}|${S.ra}|${S.da}|${S.db}`;
+  const sim=simCache.key===key?simCache.res:null;
+  if(!sim&&n>=10){clearTimeout(simTimer);$('k-say').textContent='Simulating 2,000 games with your deck…';simTimer=setTimeout(()=>{simCache={key,res:simDeck(list,s,S.ra,2000)};baseline(s);deck()},30)}
+  const base=sim?baseline(s):null;
+  const fd=k=>sim?sim.f[k]:null, ft=t=>base?base.f[t+1]:null; // fd(k): your turn k uses every rune; ft(t): random pair decks, turn t+1
+  const rows=list.filter(x=>x.c.power>0).map(({c,w})=>{
+    const K=pairK(c),off=K==null,base=deckTax(c,s,X,pair,null),t=base.t;
+    const typ=deckTax(c,s,X,pair,t<6?ft(t):null).pi,mine=sim&&!off?deckTax(c,s,X,pair,t<6?fd(t+1):null).pi:null;
+    return{c,w,t,mine,typ,odds:off?null:domP(t,s,K,c.power),off}});
+  let dn=0,tn=0,dp=0;for(const r of rows){if(r.mine!=null&&r.typ!=null){dn+=r.w*r.mine;tn+=r.w*r.typ;dp+=r.w*r.c.power}}
+  const per=dp?dn/dp:null,tper=dp?tn/dp:null;
+  $('k-big').textContent=per==null?'–':fmt(per);$('k-pool').textContent=tper==null?'–':fmt(tper);
+  $('k-bigsub').textContent='Power tax per Power symbol, your deck';$('k-poolsub').textContent=`same cards in a random ${A} / ${B} deck`;
+  if(!n)$('k-say').textContent=`Add cards to price your deck's Power. On the defaults, a 4 Energy, 1 Power card has a converted cost of ${fmt(CARDB[6][s])} ${s?'going second':'going first'}.`;
+  else if(n<10)$('k-say').textContent='Add at least 10 cards to simulate your deck.';
+  else if(sim)$('k-say').textContent=per==null?'Your deck has no Power costs, so it pays no Power tax.'
+    :`Your deck pays ${fmt(per)} Energy of Power tax per Power symbol, against ${fmt(tper)} for the same cards in a random ${A} / ${B} deck. ${per>tper+0.005?'Your turns use every rune more often than usual, so a missing rune hurts more.':per<tper-0.005?'Your turns leave a rune spare more often than usual, so a missing rune hurts less.':'Your curve fills turns about as often as usual.'}`;
+  $('k-stats').innerHTML=[[`${n} / ${MAXC}`,'cards in the box'],[pw,'cards that need Power'],[pips,'Power symbols'],[fmt(avgE),'average Energy cost'],[`${A} ${fmt(pa,1)} · ${B} ${fmt(pb,1)}`,'Power symbols by domain'],
+    [sim?pct(sim.strand):'–',`turns with a card stuck for colour (random ${A} / ${B} decks at 6/6: ${base?pct(base.strand):'–'})`]].map(([v,l])=>`<div class="kstat"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+  $('k-ftab').innerHTML=sim?`<thead><tr><th>Uses every rune</th>${[2,3,4,5,6].map(k=>`<th>T${k}</th>`).join('')}</tr></thead><tbody><tr><td>Your deck</td>${[2,3,4,5,6].map(k=>`<td><b>${pct(fd(k))}</b></td>`).join('')}</tr><tr><td>Random ${esc(A)} / ${esc(B)} decks</td>${[2,3,4,5,6].map(k=>`<td>${pct(base.f[k])}</td>`).join('')}</tr><tr><td class="sub">Project simulation, all pairs</td>${[2,3,4,5,6].map(k=>`<td class="sub">${pct(FF[s][k-2])}</td>`).join('')}</tr></tbody>`:'';
+  rows.sort((a,b)=>(b.mine??-1)-(a.mine??-1));
+  $('k-tempty').hidden=rows.length>0;
+  $('k-table').innerHTML=rows.length?`<thead><tr><th>Copies</th><th>Name</th><th>Domain</th><th>Energy</th><th>Power</th><th>Turn</th><th>Power tax, your deck</th><th>Power tax, random pair deck</th><th>Difference</th><th>Converted cost V, your deck</th><th>Right runes on curve</th></tr></thead><tbody>${rows.map(r=>{
+    const ok=r.mine!=null,d=ok?r.mine-r.typ:0;
+    return `<tr><td>${r.w}</td><td>${esc(r.c.name)}</td><td>${esc(r.c.domain)}</td><td>${r.c.energy}</td><td>${r.c.power}</td><td>T${r.t}</td><td>${r.off?'not in pair':ok?fmt(r.mine):'…'}</td><td>${r.typ==null?'–':fmt(r.typ)}</td><td class="${ok?(d>0.005?'up':d<-0.005?'dn':''):''}">${ok?(d>0?'+':'')+fmt(d):'–'}</td><td>${ok?fmt(r.c.energy+r.mine):'–'}</td><td>${r.odds==null?'–':pct(r.odds)}</td></tr>`}).join('')}</tbody>`:'';
+}
+function renderBox(n){
+  $('d-count').textContent=`Deck ${n} / ${MAXC}`;
+  const list=deckList().sort((a,b)=>a.c.energy-b.c.energy||a.c.name.localeCompare(b.c.name));
+  const off=list.filter(x=>!inPair(x.c)).map(x=>x.c.name);
+  const w=[];if(n>MAXC)w.push(`${n-MAXC} card${n-MAXC>1?'s':''} over the ${MAXC}-card limit.`);
+  if(off.length)w.push(`Outside ${DOMS[S.da]} / ${DOMS[S.db]}: ${off.join(', ')}.`);
+  $('d-warn').innerHTML=w.map(x=>`<p class="warn">${esc(x)}</p>`).join('');
+  $('d-list').innerHTML=list.length?list.map(({c,w})=>`<div class="li"><span class="cnt">${w}×</span><span class="nm" title="${esc(c.name)}">${esc(c.name)}<br><span class="mt">${esc(c.type)} · ${esc(c.domain)} · ${c.energy} E${c.power?` · ${c.power} P`:''}</span></span><span class="pm"><button type="button" data-d="${esc(c.name)}" aria-label="Remove one ${esc(c.name)}">−</button><button type="button" data-a="${esc(c.name)}" aria-label="Add one ${esc(c.name)}" ${w>=MAXCOPY||n>=MAXC?'disabled':''}>+</button></span></div>`).join(''):'<p class="sub">Empty. Add cards from the finder or paste a list.</p>';
+}
+const CATS=[...new Set(CARDS.flatMap(c=>[...c.role.split(','),...c.tags.split(',')].map(x=>x.trim()).filter(Boolean)))].sort();
+$('bc').innerHTML='<option value="">Any category</option>'+CATS.map(c=>`<option>${esc(c)}</option>`).join('');
+$('be').innerHTML+=[0,1,2,3,4,5,6,7].map(i=>`<option value="${i}">${i} Energy</option>`).join('')+'<option value="8">8+ Energy</option>';
+function renderFinder(n){
+  const q=norm($('bq').value),t=$('bt').value,cat=$('bc').value,e=$('be').value,p=$('bp').value;
+  const res=CARDS.filter(c=>inPair(c)&&(!q||norm(c.name).includes(q))&&(!t||c.type===t)&&(!cat||(c.role+','+c.tags).split(',').map(x=>x.trim()).includes(cat))
+    &&(e===''||(+e===8?c.energy>=8:c.energy===+e))&&(p===''||(+p===2?c.power>=2:c.power===+p))).sort((a,b)=>a.energy-b.energy||a.name.localeCompare(b.name));
+  $('b-n').textContent=`${res.length} ${DOMS[S.da]} / ${DOMS[S.db]} card${res.length===1?'':'s'}${res.length>120?', showing the first 120':''}.`;
+  $('b-list').innerHTML=res.slice(0,120).map(c=>{const have=DECK.get(c.name)||0;return `<div class="li"><button type="button" class="add" data-a="${esc(c.name)}" aria-label="Add ${esc(c.name)}" ${have>=MAXCOPY||n>=MAXC?'disabled':''}>+</button><span class="nm" title="${esc(c.name)}">${esc(c.name)}<br><span class="mt">${esc(c.type)} · ${esc(c.domain)}${c.tags?' · '+esc(c.tags.split(',').slice(0,2).join(',')):''}</span></span><span class="mt">${c.energy} E${c.power?` · ${c.power} P`:''}${have?` · ${have} in deck`:''}</span></div>`}).join('');
+}
+function bump(name,d){const v=(DECK.get(name)||0)+d;if(v<=0)DECK.delete(name);else DECK.set(name,Math.min(MAXCOPY,v));deck()}
+for(const id of ['b-list','d-list'])$(id).addEventListener('click',e=>{const a=e.target.closest('[data-a]'),r=e.target.closest('[data-d]');if(a&&!a.disabled)bump(a.dataset.a,1);if(r)bump(r.dataset.d,-1)});
+for(const id of ['bq','bt','bc','be','bp'])$(id).addEventListener('input',()=>renderFinder(deckList().reduce((a,x)=>a+x.w,0)));
+$('kclear').addEventListener('click',()=>{DECK.clear();deck()});
+$('ksug').addEventListener('click',()=>{S.ra=+$('ksug').dataset.v;render()});
+$('klg').innerHTML='<option value="">Choose a legend, or set domains below</option>'+LEGENDS.map((l,i)=>`<option value="${i}">${esc(l.name)} (${esc(l.domain)})</option>`).join('');
+$('klg').addEventListener('change',e=>{const l=LEGENDS[+e.target.value];if(!l)return;const ds=l.domain.split('/').map(x=>DOMS.indexOf(x.trim()));if(ds[0]>=0)S.da=ds[0];if(ds[1]>=0)S.db=ds[1];render()});
+$('kload').addEventListener('click',()=>{
+  const miss=[],skip=/^(legend|champion|chosen champion|battlefields?|runes?|main deck|main|sideboard|deck)\b[: ]?/i;
+  let added=0,side=false;DECK.clear();$('klg').value='';
+  const counts=new Map();
+  for(let line of $('kpaste').value.split(/\r?\n/)){line=line.trim();if(!line||line.startsWith('#')||line.startsWith('//'))continue;
+    if(/^sideboard/i.test(line)){side=true;continue}if(side)continue;
+    const lm=line.match(/^legend\s*:?\s*(.+)$/i);
+    if(lm){const ln=norm(lm[1].replace(/^\d+\s*x?\s*/i,''));const li=LEGENDS.findIndex(l=>norm(l.name)===ln||norm(l.name).startsWith(ln)||norm(l.name.split(',').slice(1).join(','))===ln);
+      if(li>=0){$('klg').value=li;const ds=LEGENDS[li].domain.split('/').map(x=>DOMS.indexOf(x.trim()));if(ds[0]>=0)S.da=ds[0];if(ds[1]>=0)S.db=ds[1]}continue}
+    if(skip.test(line)&&!/^\d/.test(line))continue;
+    let m=line.match(/^(\d+)\s*x?\s+(.+)$/i),k=1,name=line;
+    if(m){k=+m[1];name=m[2]}else if(m=line.match(/^(.+?)\s+x?(\d+)$/i)){k=+m[2];name=m[1]}
+    name=name.replace(/\s*\(.*?\)\s*$/,'').trim();
+    const c=NORM.get(norm(name))||NORM.get('~'+norm(name));
+    if(!c){const any=POOL.find(x=>norm(x.name)===norm(name));miss.push(any?.banned?name+' (banned)':name);continue}
+    counts.set(c.name,(counts.get(c.name)||0)+k);added+=k}
+  // set the pair from the deck's two biggest domains if no legend chosen
+  if(!$('klg').value){const tally=new Map();for(const [nm,k] of counts)for(const d of cardDoms(BYNAME.get(nm))){if(d!=='colorless')tally.set(d,(tally.get(d)||0)+k)}
+    const top=[...tally].sort((a,b)=>b[1]-a[1]).map(x=>DOMS.findIndex(D=>D.toLowerCase()===x[0])).filter(i=>i>=0);if(top[0]!=null){S.da=top[0];S.db=top[1]??top[0]}}
+  for(const [nm,k] of counts)DECK.set(nm,Math.min(MAXCOPY,k));
+  const over=[...counts].filter(([,k])=>k>MAXCOPY).map(([nm])=>nm);
+  const tot=[...DECK.values()].reduce((a,b)=>a+b,0);
+  $('kmsg').textContent=`${tot} card${tot===1?'':'s'} in the box${tot>MAXC?`, ${tot-MAXC} over the limit`:''}.${$('klg').value?` Legend: ${LEGENDS[+$('klg').value].name}.`:''}${miss.length?` Not found: ${miss.join(', ')}.`:''}${over.length?` Capped at 3 copies: ${over.join(', ')}.`:''}`;
+  render();
+});
+
+/* ---------- UI ---------- */
+document.querySelectorAll('select[data-k]').forEach(el=>{el.innerHTML=DOMS.map((d,i)=>`<option value="${i}">${d}</option>`).join('');el.addEventListener('change',()=>{S[el.dataset.k]=+el.value;render()})});
+document.querySelectorAll('input[type=range][data-k],input[type=number][data-k]').forEach(el=>el.addEventListener('input',()=>{const v=parseFloat(el.value);if(isNaN(v))return;S[el.dataset.k]=Math.min(+el.max,Math.max(+el.min,v));render()}));
+$('cpair').addEventListener('change',e=>{S.pair=e.target.checked?1:0;render()});
+function syncInputs(){
+  document.querySelectorAll('select[data-k],input[type=range][data-k],input[type=number][data-k]').forEach(el=>{if(document.activeElement!==el||el.type!=='number')el.value=S[el.dataset.k]});
+  $('cpair').checked=!!S.pair;
+  const A=DOMS[S.da],B=DOMS[S.db];document.querySelectorAll('[data-split]').forEach(o=>o.textContent=`${A} ${S.ra} · ${B} ${12-S.ra}`);document.querySelectorAll('[data-x]').forEach(o=>o.textContent=S.px);
+  for(const k of nums){const el=$(k);if(el)el.value=S[k];const o=$('o-'+k);if(o)o.textContent=S[k]}
+  $('dm').checked=!!S.dm;$('dx').checked=!!S.dx;$('dseat-wrap').hidden=!S.dx;
+  document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.v===S[g.dataset.k]))));
+}
+function clamp(k,el){let v=parseFloat(el.value);if(isNaN(v))return false;const mn=+el.min,mx=+el.max;v=Math.min(mx,Math.max(mn,v));S[k]=v;return true}
+function render(){syncInputs();power();draw();cards();deck();save()}
+for(const k of nums){const el=$(k);el.addEventListener('input',()=>{if(clamp(k,el)){power();draw();const o=$('o-'+k);if(o)o.textContent=S[k];save()}})}
+$('dm').addEventListener('change',e=>{S.dm=e.target.checked?1:0;render()});
+$('dx').addEventListener('change',e=>{S.dx=e.target.checked?1:0;render()});
+document.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[g.dataset.k]=+b.dataset.v;render()}));
+document.querySelectorAll('.q').forEach(b=>b.addEventListener('click',()=>{const h=$(b.dataset.h);const on=h.classList.toggle('on');b.setAttribute('aria-expanded',String(on))}));
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{const out=b.parentElement.querySelector('[data-copied]');const l=link();
+  const done=()=>out.textContent='Copied.';
+  try{navigator.clipboard.writeText(l).then(done,()=>out.textContent=l)}catch(e){out.textContent=l}}));
+
+let tab='how';
+function setTab(p){tab=p;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.p===p)));
+  document.querySelectorAll('[data-for] .panel').forEach(x=>x.classList.toggle('on',x.dataset.p===p))}
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.p)));
+
+function route(){
+  const h=(location.hash||'').slice(1);view=['draw','cards','deck'].includes(h)?h:'power';
+  document.querySelectorAll('nav.tools a').forEach(a=>{if(a.dataset.view===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  for(const v of ['power','draw','cards','deck'])$('v-'+v).classList.toggle('on',view===v);
+  document.querySelectorAll('[data-for]').forEach(x=>x.hidden=x.dataset.for!==view);
+  save();
+}
+window.addEventListener('hashchange',route);
+setTab('how');route();render();
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>try{renderMathInElement(document.querySelector('.why'),{delimiters:[{left:'$$',right:'$$',display:true}],throwOnError:false})}catch(e){}</script>
+</body>
+</html>
