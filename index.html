@@ -124,7 +124,7 @@ nav.tools a[aria-current=page]{color:var(--ink);border-color:var(--keep)}
       <div class="f"><label>Prices for <button type="button" class="q" aria-label="About domain pair" data-h="h-pair">?</button></label>
         <div class="seg" data-k="ap"><button type="button" data-v="0">All pairs</button><button type="button" data-v="1">My pair</button></div>
         <div class="pair" style="margin-top:6px"><select data-k="da" aria-label="First domain"></select><select data-k="db" aria-label="Second domain"></select></div>
-        <p class="hint" id="h-pair">All pairs is the default. Pair-specific prices exist only for Power paid on turn 2; other turns use the all-pairs average either way. The pair also sets the domain check below.</p></div>
+        <p class="hint" id="h-pair">All pairs is the default; picking a pair switches to it. Pair prices were measured for Power paid on turn 2. On other turns they're estimated: the all-pairs price scaled by how your pair compares on turn 2 (marked "est."). The pair also sets the domain check below.</p></div>
       <div class="f"><label for="ra">Rune split <output data-split></output></label><input type="range" id="ra" data-k="ra" min="0" max="12" step="1"></div>
       <div class="f"><label>This card's Power domain</label><div class="seg" data-k="pdom"><button type="button" data-v="0" id="pdA">A</button><button type="button" data-v="1" id="pdB">B</button></div></div>
     </form>
@@ -550,7 +550,10 @@ const FILL=[['Going first: uses every rune',[57,63,58,63,40]],['  with one card'
 const curPair=()=>!S.ap||DOMS[S.da]===DOMS[S.db]?null:PAIRS.find(p=>p.key===[DOMS[S.da],DOMS[S.db]].sort().join('|'));
 const tau=(e,s,D)=>Math.max(1,Math.ceil((e-s+D)/2));
 const Tstar=(s,D)=>Math.floor((12+D-s)/2);
-function lam(s,t,X,pair){if(X===6&&t===2&&pair)return pair.l[s];const r=LX[X]?.[s];return r&&t>=1&&t<=r.length?r[t-1]:null}
+// Pair prices were only measured for turn 2 (table 5c). On other turns, scale the all-pairs price by the pair's turn-2 ratio (an estimate).
+const ALL1=[2.16,1.17],ALL2=3.60;
+function muRatio(s,d,pair){if(!pair)return 1;return s===0&&d>=1?pair.m2[0]/ALL2:pair.m1[s]/ALL1[s]}
+function lam(s,t,X,pair){if(X===6&&t===2&&pair)return pair.l[s];const r=LX[X]?.[s];const v=r&&t>=1&&t<=r.length?r[t-1]:null;return v==null?null:pair?v*pair.l[s]/LX[6][s][1]:v}
 function fOf(s,t,pair){if(t===2&&pair)return pair.f[s];return t>=1&&t<=5?FF[s][t-1]:null}
 function rule5(e,P,s,t,X,pair){if(!P)return{v:e,l:0,f:0};if(t>=6)return{v:e,l:0,f:0};const l=lam(s,t,X,pair),f=fOf(s,t,pair);if(l==null||f==null)return null;return{v:e+l*(Math.floor(P/2)+(P%2)*f),l,f}}
 // Power price: sum of marginal prices mu_s(t, D+j). Falls back to formula 5 when a state has too few games or X != 6.
@@ -559,7 +562,8 @@ function priceOf(P,s,t,D,X,pair){
   if(t>=6)return{pi:0,parts:[],how:'free'};
   if(X===6){const parts=[];let ok=true;
     for(let j=0;j<P;j++){const d=Math.min(3,D+j);let v=MU[s][d][t-1],src='all pairs';
-      if(t===2&&pair){if(d===0){v=pair.m1[s];src=pair.name}else if(d===1&&s===0){v=pair.m2[0];src=pair.name}}
+      if(t===2&&pair&&(d===0||(d===1&&s===0))){v=d===0?pair.m1[s]:pair.m2[0];src=pair.name}
+      else if(pair&&v!=null&&v>0){v=v*muRatio(s,d,pair);src=pair.name+' est.'}
       if(v==null){ok=false;break}parts.push({d,v,src})}
     if(ok)return{pi:parts.reduce((a,x)=>a+x.v,0),parts,how:'mu'};
     const r=rule5(0,P,s,t,X,pair);return r?{pi:r.v,parts:[],how:'rule-missing'}:{pi:null,parts:[],how:'none-data'};
@@ -656,7 +660,7 @@ function power(){
   $('p-big').textContent=V==null?'–':(pr.how==='upper'||pr.how==='upper-x'?'≤ ':'')+fmt(V);
   $('p-pi').textContent=pr.pi==null?'–':(pr.how==='upper'||pr.how==='upper-x'?'≤ ':'')+fmt(pr.pi);
   moment(s,t,D,X,pair);
-  const src=pr.parts.some(x=>x.src!=='all pairs')?`${pair.name} prices`:'the average over all 15 pairs';
+  const est=pr.parts.some(x=>x.src.endsWith('est.')),src=!pair?'the average over all 15 pairs':est?`${pair.name}, estimated from its turn-2 prices`:`${pair.name} prices`;
   let say;
   if(!P)say=`No Power, no recycled rune: the card costs its ${e} Energy.`;
   else if(pr.how==='free')say=`Free. By your turn ${t} all 12 runes are out, so a recycled rune comes straight back.`;
@@ -899,7 +903,7 @@ for(const id of ['bq','bt','bc','be','bp'])$(id).addEventListener('input',()=>re
 $('kclear').addEventListener('click',()=>{DECK.clear();deck()});
 $('ksug').addEventListener('click',()=>{S.ra=+$('ksug').dataset.v;render()});
 $('klg').innerHTML='<option value="">Choose a legend, or set domains below</option>'+LEGENDS.map((l,i)=>`<option value="${i}">${esc(l.name)} (${esc(l.domain)})</option>`).join('');
-$('klg').addEventListener('change',e=>{const l=LEGENDS[+e.target.value];if(!l)return;const ds=l.domain.split('/').map(x=>DOMS.indexOf(x.trim()));if(ds[0]>=0)S.da=ds[0];if(ds[1]>=0)S.db=ds[1];render()});
+$('klg').addEventListener('change',e=>{const l=LEGENDS[+e.target.value];if(!l)return;S.ap=1;const ds=l.domain.split('/').map(x=>DOMS.indexOf(x.trim()));if(ds[0]>=0)S.da=ds[0];if(ds[1]>=0)S.db=ds[1];render()});
 let CHAMP=null;
 function parseLine(line){let m=line.match(/^(\d+)\s*x?\s+(.+)$/i),k=1,name=line;
   if(m){k=+m[1];name=m[2]}else if(m=line.match(/^(.+?)\s+x?(\d+)$/i)){k=+m[2];name=m[1]}
@@ -920,7 +924,7 @@ $('kload').addEventListener('click',()=>{
     const c=NORM.get(norm(name))||NORM.get('~'+norm(name));
     if(!c){const any=POOL.find(x=>norm(x.name)===norm(name));miss.push(any?.banned?name+' (banned)':name);continue}
     counts.set(c.name,(counts.get(c.name)||0)+k)}
-  $('klg').value=legend>=0?legend:'';
+  $('klg').value=legend>=0?legend:'';S.ap=1;
   if(legend>=0){const ds=LEGENDS[legend].domain.split('/').map(x=>DOMS.indexOf(x.trim()));if(ds[0]>=0)S.da=ds[0];if(ds[1]>=0)S.db=ds[1]}
   else{const tally=new Map();for(const [nm,k] of counts)for(const d of cardDoms(BYNAME.get(nm))){if(d!=='colorless')tally.set(d,(tally.get(d)||0)+k)}
     const top=[...tally].sort((a,b)=>b[1]-a[1]).map(x=>DOMS.findIndex(D=>D.toLowerCase()===x[0])).filter(i=>i>=0);if(top[0]!=null){S.da=top[0];S.db=top[1]??top[0]}}
@@ -949,7 +953,7 @@ $('kcopy').addEventListener('click',()=>copyOut(DECK.size?deckText():'','deck li
 $('kcopyr').addEventListener('click',()=>{const a=tableText('k-table');copyOut(a?a+'\n\n'+tableText('k-ftab'):'','results table')});
 
 /* ---------- UI ---------- */
-document.querySelectorAll('select[data-k]').forEach(el=>{el.innerHTML=DOMS.map((d,i)=>`<option value="${i}">${d}</option>`).join('');el.addEventListener('change',()=>{S[el.dataset.k]=+el.value;render()})});
+document.querySelectorAll('select[data-k]').forEach(el=>{el.innerHTML=DOMS.map((d,i)=>`<option value="${i}">${d}</option>`).join('');el.addEventListener('change',()=>{S[el.dataset.k]=+el.value;if(el.dataset.k==='da'||el.dataset.k==='db')S.ap=1;render()})});
 document.querySelectorAll('input[type=range][data-k],input[type=number][data-k]').forEach(el=>el.addEventListener('input',()=>{const v=parseFloat(el.value);if(isNaN(v))return;S[el.dataset.k]=Math.min(+el.max,Math.max(+el.min,v));render()}));
 $('cpair').addEventListener('change',e=>{S.pair=e.target.checked?1:0;render()});
 function syncInputs(){
