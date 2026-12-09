@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <style>
 /* VOICE: a theorycrafter's bench: precise, calm, nothing hidden.
    IDEA: a rune board. Energy is drawn as rune pips you can count; lost pips show the cost.
@@ -51,6 +50,7 @@ nav.tools a[aria-current=page]{color:var(--ink);border-color:var(--keep)}
     <a href="#draw" data-view="draw">Draw odds by turn</a>
     <a href="#deck" data-view="deck">Deck calculator</a>
     <a href="#cards" data-view="cards">Card list</a>
+    <a href="#croc" data-view="croc">The Croc Index</a>
   </nav>
 </div></header>
 
@@ -317,6 +317,139 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
 </div></section>
 
 <style>
+.croc .lead{font-size:17px;max-width:70ch;margin:0 0 12px}
+.croc h3{font-size:26px;margin:34px 0 8px}
+.croc .note{max-width:72ch}
+.croc .tog{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.croc .tog button{min-width:58px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:700;color:var(--mute)}
+.croc .tog button[aria-pressed=true]{background:var(--keepbg);color:var(--ink);border-color:var(--keep)}
+.croc td.good{color:var(--keep);font-weight:700}.croc td.bad{color:var(--loss);font-weight:700}
+.croc .qt{border-left:3px solid var(--pow);padding:4px 0 4px 14px;margin:0 0 12px;max-width:70ch;color:var(--ink)}
+.croc .two{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+@media(max-width:760px){.croc .two{grid-template-columns:minmax(0,1fr)}}
+.croc table.hy td:first-child{white-space:nowrap}
+</style>
+<section class="tool band croc" id="v-croc" aria-labelledby="h-croc"><div class="wrap">
+  <h2 id="h-croc" style="font-size:clamp(32px,5vw,46px);margin-bottom:10px">The Croc Index</h2>
+  <p class="lead">Call me Dr. Croc. I have unironically spent more hours on this deck than on my dissertation this month. This tab is the maths behind why Renekton sucks, and what we'd have to address to make him work. A partial rant, with the play-by-play and siding: <a href="https://docs.google.com/document/d/e/2PACX-1vRfxsKK0QMGuDGRf-muTjCqIfex6cPcYGKnMggDlUTm0eCIE9H2c822_mBAK6M7kMjwtS6Jt4VJzpzM/pub" style="color:var(--keep)">Croc and Ball Torture</a>. Full thesis coming soon.</p>
+  <p class="qt">Renekton does one thing no other legend can do: his tempo is the fastest in the game. A 4-drop going first, a 5-drop going second, and a guaranteed 6-drop on your second turn. But that's it.</p>
+  <style>.tldr{background:var(--keepbg);border:2px solid var(--keep);border-radius:14px;padding:18px 20px;margin:4px 0 16px;max-width:860px}.tldr h3{margin:0 0 10px!important;font-size:24px}.tldr ul{margin:0;padding-left:20px;display:grid;gap:8px}.tldr b{font-variant-numeric:tabular-nums}</style>
+  <div class="tldr" role="note" aria-label="TL;DR"><h3>TL;DR</h3><ul id="croc-tldr"></ul></div>
+  <p class="note sub">The deck on this page is my list, <a href="https://riftatlas.com/decks/community/01a25c2dff617e38a945cf1b13360693" style="color:var(--keep)">Dr. Croc's Thesis on RiftAtlas</a>: Renekton, Butcher of the Sands, with Renekton, Rage Fueled as champion. Prices use the Body / Fury pair (turn-2 prices measured; other turns estimated from them).</p>
+  <div class="row"><button class="btn" type="button" id="croc-load" style="background:var(--keepbg)">Open this deck in the Deck calculator</button></div>
+
+  <h3>The Croc Index</h3>
+  <p class="sub" style="margin:-4px 0 10px;font-style:italic;font-size:17px;color:var(--ink)">How deep in the hole does one use put you?</p>
+  <p class="note">The legend's ability: pay 2 Power and exhaust it to add 2 Energy, spendable only on units or units' abilities. Paying 2 Power recycles 2 runes, so you start the next turns 2 runes short until the board refills. <b>The Croc Index is the 2 Energy you get now minus the Energy you're expected to fail to spend later because those runes are missing.</b> Negative means one use leaves you that much Energy in the hole.</p>
+  <div class="two">
+    <form class="inputs" onsubmit="return false">
+      <div class="f"><label>Seat</label><div class="seg" data-k="seat"><button type="button" data-v="0">Going first</button><button type="button" data-v="1">Going second</button></div></div>
+      <div class="f"><label for="ct">Your turn <output data-o="ct"></output></label><input type="range" id="ct" data-k="ct" min="1" max="12" step="1"></div>
+      <div class="f"><label for="cd">Runes already recycled (D) <output data-o="cd"></output></label><input type="range" id="cd" data-k="cd" min="0" max="6" step="1"></div>
+      <div class="f"><label for="cx">Game ends on your turn (X) <output data-x></output></label><input type="range" id="cx" data-k="px" min="6" max="12" step="1"></div>
+    </form>
+    <div class="result">
+      <div class="hero"><div><div class="big" id="ci-net"></div><div class="sub">Croc Index: Energy in the hole after one use</div></div>
+        <div><div class="big" style="font-size:clamp(36px,5vw,52px);color:var(--mute)" id="ci-big"></div><div class="sub">Energy lost on later turns, for 2 now</div></div></div>
+      <p class="sub" id="ci-say" style="margin:0;color:var(--ink)"></p>
+      <div class="scroll"><table class="hy" id="ci-t"></table></div>
+    </div>
+  </div>
+  <h4 style="font:700 21px/1.1 'Barlow Condensed',sans-serif;margin:26px 0 8px">Turn 1 only vs turn 2 only</h4>
+  <p class="note sub" style="margin:0 0 8px">One use of the legend, and none after. Worst case assumes every later turn would have used every rune; expected is the simulated average.</p>
+  <div class="scroll"><table class="hy" id="ci-cmp"></table></div>
+  <p class="note sub" id="ci-cmp-note"></p>
+
+  <div id="sec-openers-points" hidden>
+  <h3>Openers: points lead and stop chance</h3>
+  <p class="note">Rated by points, not Energy: how much a turn-1 line scores by your turn 3, how much is left to score to 8, and how likely the opponent can stop it. Nobody knows exactly what the meta runs, so set it yourself: <b>ways to stop you</b> are cards that beat a 4-Might holder: removal, bounce, stun, Ambush units, or a combat trick on the unit they played turn 1. They don't all work on every turn. On their turn 1 their units can't attack yet and they have 3 Energy, so only the instant kinds at 3 or less work: about 30% of them in the card pool. On their turn 2 their turn-1 unit can attack and they have 5 Energy, but you've developed too: with a unit added to your battlefield, removal no longer clears it, and a trick or Ambush has to beat your total Might. Against 4 + 2 Might only about half of their stoppers still work. A random deck from the card pool has about 11 ways to stop you. Going first.</p>
+  <div class="two">
+    <form class="inputs" onsubmit="return false">
+      <div class="f"><label for="ca2">Ways to stop you in their deck <output data-o="oa"></output> <button type="button" class="q" aria-label="About ways to stop you" data-h="h-oa">?</button></label><input type="range" id="ca2" data-k="oa" min="0" max="25" step="1">
+        <p class="hint" id="h-oa">Removal, bounce, stun, Ambush units, and combat tricks they can put on the unit they played turn 1. A random deck from the card pool has about 11 or 12.</p></div>
+      <div class="f"><label for="cad">Might you add on your turn 2 <output data-o="ad"></output> <button type="button" class="q" aria-label="About turn-2 Might" data-h="h-ad">?</button></label><input type="range" id="cad" data-k="ad" min="0" max="6" step="1">
+        <p class="hint" id="h-ad">You develop on turn 2 too, playing a unit onto the battlefield you hold. After a turn-1 legend use you have 2 runes, so +2 is a 2-drop. The runt line has 4 runes on turn 2, so it adds 2 more.</p></div>
+      <div class="f"><label for="cx2">Game ends on your turn (X) <output data-x></output></label><input type="range" id="cx2" data-k="px" min="4" max="12" step="1"></div>
+    </form>
+    <div class="result">
+      <div class="kstats" id="pl-stop"></div>
+      <p class="sub" id="pl-say" style="margin:0;color:var(--ink)"></p>
+    </div>
+  </div>
+  <div class="scroll" style="margin-top:14px"><table class="hy" id="pl-t"></table></div>
+  <div class="scroll" style="margin-top:14px"><table class="hy" id="pl-a"></table></div>
+  <p class="note sub">Assumptions: one stopper stops your one unit; they spend it on that unit; their stoppers follow the card pool's mix of kinds and costs; they have a unit from turn 1 to carry a trick; removal takes your biggest unit and their turn-1 unit must then beat what's left; a trick or Ambush must reach your total Might (ties wipe both sides, which still breaks your hold); trick sizes are read from card text (+2 if unstated); they don't mulligan (a mulligan raises the stop chances a little); their turn-1 unit enters exhausted and can't contest until their turn 2; a 2-Might runt never holds on turn 3. The pace ignores the legend's Energy hole, which makes turns 4 onward harder for the legend lines, so it's their best case. The realistic ceiling is about 2 points a turn (domination scores 1, 3, 5, 7, 8 on your turns 2 to 6).</p>
+
+  </div>
+  <h3>The Energy Race</h3>
+  <p class="note">Tick the turns you use the legend. Each use gives 2 Energy for units now and leaves you 2 runes short until the board refills. This is the "every rune used" view from my thesis: no simulation, just runes. Rage Fueled's attack deals 2 to every enemy unit there only if you control 4 or fewer runes when he attacks.</p>
+  <div class="row"><span class="sub">Use the legend on:</span></div>
+  <div class="tog" id="cu-tog"></div>
+  <div class="row"><button class="btn" type="button" data-cu="255">Every turn from turn 1</button><button class="btn" type="button" data-cu="254">From turn 2</button><button class="btn" type="button" data-cu="0">Never</button></div>
+  <p class="sub" id="cu-say" style="color:var(--ink);max-width:72ch"></p>
+  <div class="scroll"><table class="hy" id="cu-t"></table></div>
+
+  <h3>Deramping</h3>
+  <p class="sub" style="margin:-4px 0 10px;font-style:italic;font-size:17px;color:var(--ink)">What does this play leave you on?</p>
+  <p class="note">Most good units need at least 1 Power, and the legend already takes 2. Pick a unit and the runes you're sitting on.</p>
+  <div class="two">
+    <form class="inputs" onsubmit="return false">
+      <div class="f"><label for="cr">Runes on the board <output data-o="cr"></output></label><input type="range" id="cr" data-k="cr" min="1" max="12" step="1"></div>
+      <div class="f"><label for="cc">Unit</label><select id="cc" style="width:100%;margin-top:6px;padding:10px 12px;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px"></select></div>
+      <label class="chk"><input type="checkbox" id="cl"> <span>Use the legend (+2 Energy for units, 2 runes recycled)</span></label>
+      <label class="chk"><input type="checkbox" id="ca"> <span>Accelerate (pay 1 Energy and 1 Power more so it enters ready)</span></label>
+    </form>
+    <div class="result">
+      <div class="kstats" id="dr-stats"></div>
+      <p class="sub" id="dr-say" style="margin:0;color:var(--ink)"></p>
+    </div>
+  </div>
+
+  <h3>Coalesced Energy Trap</h3>
+  <p class="sub" style="margin:-4px 0 10px;font-style:italic;font-size:17px;color:var(--ink)">The cost of the ramp.</p>
+  <p class="note">Coalesced Energy (4 Energy, 2 Fury Power, 4 Might): at the end of your turn, recycle all your runes, then channel 4 runes exhausted. Playing it uses all 4 runes and 2 Power, and sets you at a base of 6 runes for the rest of the game. But right now it's a 0 play: it doesn't help your board, it only helps you pay for future boards. And you won't want to move it onto a battlefield, since losing it there loses the engine, so its 4 Might never adds anything. It sits in your base, where only spells can reach it.</p>
+  <ul class="note" style="margin:0 0 12px;padding-left:20px">
+    <li><b>Develop instead:</b> 4 runes + the legend's 2 = a 4–6 drop on that turn, and another every turn after (6 Energy a turn going first; 5 runes and 7 going second).</li>
+    <li><b>Coalesced:</b> nothing on the setup turn, then 6 runes + the legend's 2 = a 6–8 drop every turn after (8 Energy).</li>
+  </ul>
+  <div class="two">
+    <form class="inputs" onsubmit="return false">
+      <div class="f"><label>Seat</label><div class="seg" data-k="seat"><button type="button" data-v="0">Going first</button><button type="button" data-v="1">Going second</button></div></div>
+      <div class="f"><label for="ce-t">Turn you play it <output data-o="ce"></output></label><input type="range" id="ce-t" data-k="ce" min="2" max="6" step="1"></div>
+      <div class="f"><label for="ce-x">Game ends on your turn (X) <output data-x></output></label><input type="range" id="ce-x" data-k="px" min="4" max="12" step="1"></div>
+      <div class="f"><label for="ce-f">Fury runes in your 12 <output data-o="cf"></output></label><input type="range" id="ce-f" data-k="cf" min="2" max="12" step="1"></div>
+    </form>
+    <div class="result">
+      <div class="hero"><div><div class="big" id="ce-be"></div><div class="sub">Coalesced catches up on total Energy</div></div>
+        <div><div class="big" style="font-size:clamp(36px,5vw,52px)" id="ce-be2"></div><div class="sub">catches up when earlier plays count for more (they stay on the board longer)</div></div></div>
+      <div class="kstats" id="ce-stats"></div>
+      <p class="sub" id="ce-say" style="margin:0;color:var(--ink)"></p>
+    </div>
+  </div>
+  <div class="scroll" style="margin-top:14px"><table class="hy" id="ce-tab"></table></div>
+  <h4 style="font:700 21px/1.1 'Barlow Condensed',sans-serif;margin:26px 0 8px">Value in turn-1 Energy</h4>
+  <p class="note sub" style="margin:0 0 8px">Same idea as the legend's turn-1 vs turn-2 comparison: an Energy you spend on turn k stays on the board for X − k + 1 turns, so it's worth (X − k + 1) / X of an Energy spent on turn 1. Coalesced against developing, by the turn you play it.</p>
+  <div class="scroll"><table class="hy" id="ce-w"></table></div>
+  <div class="scroll" style="margin-top:10px"><table class="hy" id="ce-val"></table></div>
+  <p class="note sub" id="ce-val-say" style="color:var(--ink)"></p>
+  <p class="note sub">Both lines use the legend every turn from the setup turn. "Board-time" counts each Energy once for every turn it stays on the board through your turn X, so a play on the setup turn counts more than the same play later. Coalesced itself is counted as worth nothing: it stays in your base. Not modelled: the free Power while it lives (the runes you recycle for Power would be recycled at end of turn anyway), whether you have a 6–8 drop to cast every turn, and that the legend's 2 only go to units.</p>
+
+  <h3>Turn-1 Openers</h3>
+  <p class="sub" style="margin:-4px 0 10px;font-style:italic;font-size:17px;color:var(--ink)">Going first: how often do you have one?</p>
+  <p class="note">The only value of Renekton is in turn 1, so hard mulligan for an opener. Going first you see 5 cards by your turn-1 draw (4 + 1), plus up to 2 mulligan replacements. "With mulligan" sets aside up to 2 cards that aren't part of that line. Change the copy counts to test other builds.</p>
+  <div class="row" id="op-in"></div>
+  <div class="scroll"><table class="hy" id="op-t"></table></div>
+
+
+  <h3>Rune Split</h3>
+  <p class="sub" style="margin:-4px 0 10px;font-style:italic;font-size:17px;color:var(--ink)">8 Body / 4 Fury or 7 / 5?</p>
+  <p class="note">My RiftAtlas list registers 8 Body / 4 Fury; the thesis heading says 7B / 5F. The quick deck simulation (2,000 games each) on the main deck's own costs:</p>
+  <div class="row"><button class="btn" type="button" id="sp-run">Run the comparison</button><span class="sub" id="sp-msg"></span></div>
+  <div class="scroll"><table class="hy" id="sp-t"></table></div>
+  <p class="sub note">The simulation doesn't model the legend or equip costs (Trinity Force's and Skyfall's equips need Power too), so it only measures the cards' own Power symbols. Treat it as a check on colour stranding, not the whole answer.</p>
+</div></section>
+
+<style>
 .cbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
 .cbar .f{flex:1 1 220px}
 .cbar input[type=search]{width:100%;margin-top:6px;padding:10px 12px;min-height:44px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
@@ -365,7 +498,9 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
 .panel{display:none;max-width:72ch}.panel.on{display:block}
 .panel p,.panel li{margin:0 0 12px}.panel ul{padding-left:20px;margin:0}
 .panel h3{font-size:22px;margin:18px 0 8px}
-.tex{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.tex{overflow-x:auto;overflow-y:hidden;padding:6px 0;text-align:center}
+.tex math{font-size:1.25em}
+.panel math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math",serif;font-size:1.08em}
 </style>
 <section class="band why" aria-labelledby="h-why"><div class="wrap">
   <h2 id="h-why" style="font-size:32px">Why the maths works this way</h2>
@@ -382,20 +517,20 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
     <div class="panel" data-p="formula">
       <p class="sub">Symbols: E Energy cost, P Power cost, s = 0 going first and 1 going second, t and k your turn numbers, D runes recycled and not yet back, X your turn the game ends (baseline 6).</p>
       <h3>1. Runes in play on turn t</h3><p>You channel 2 runes a turn, plus 1 extra if you went second. A rune recycled for Power is back in your rune deck.</p>
-      <div class="tex">$$R_t = \min\left(12,\ 2t + s - D\right)$$</div>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>R</mi><mi>t</mi></msub><mo>=</mo><mi>min</mi><mo>⁡</mo><mrow><mo fence="true">(</mo><mn>12</mn><mo separator="true">,</mo><mtext> </mtext><mn>2</mn><mi>t</mi><mo>+</mo><mi>s</mi><mo>−</mo><mi>D</mi><mo fence="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">R_t = \min\left(12,\ 2t + s - D\right)</annotation></semantics></math></span></div>
       <h3>2. First turn you can play a card</h3><p>A card needs runes equal to its Energy cost, arriving 2 a turn. Power recycles runes already exhausted, so it costs a rune next turn, not Energy now.</p>
-      <div class="tex">$$\tau(E,s,D) = \max\left(1,\ \left\lceil \frac{E - s + D}{2} \right\rceil\right)$$</div>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>τ</mi><mo stretchy="false">(</mo><mi>E</mi><mo separator="true">,</mo><mi>s</mi><mo separator="true">,</mo><mi>D</mi><mo stretchy="false">)</mo><mo>=</mo><mi>max</mi><mo>⁡</mo><mrow><mo fence="true">(</mo><mn>1</mn><mo separator="true">,</mo><mtext> </mtext><mrow><mo fence="true">⌈</mo><mfrac><mrow><mi>E</mi><mo>−</mo><mi>s</mi><mo>+</mo><mi>D</mi></mrow><mn>2</mn></mfrac><mo fence="true">⌉</mo></mrow><mo fence="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\tau(E,s,D) = \max\left(1,\ \left\lceil \frac{E - s + D}{2} \right\rceil\right)</annotation></semantics></math></span></div>
       <h3>3. Last turn a recycled rune is missed</h3><p>Once all 12 runes would be out anyway, a recycled rune comes straight back, so Power is free.</p>
-      <div class="tex">$$T^* = \left\lfloor \frac{12 + D - s}{2} \right\rfloor$$</div>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>T</mi><mo>∗</mo></msup><mo>=</mo><mrow><mo fence="true">⌊</mo><mfrac><mrow><mn>12</mn><mo>+</mo><mi>D</mi><mo>−</mo><mi>s</mi></mrow><mn>2</mn></mfrac><mo fence="true">⌋</mo></mrow></mrow><annotation encoding="application/x-tex">T^* = \left\lfloor \frac{12 + D - s}{2} \right\rfloor</annotation></semantics></math></span></div>
       <h3>4. Turns that use every rune</h3><p>A turn can be one card or several, and parities add: odd + odd = even, odd + even = odd, even + even = even. f is the share of your turns k on which the cards you play add up to exactly the runes you have, measured in simulated games.</p>
-      <div class="tex">$$f_s(k) = \Pr\left[\ \sum_{c \in S_k} E_c = R_k\ \right]$$</div>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>f</mi><mi>s</mi></msub><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo>=</mo><mi>Pr</mi><mo>⁡</mo><mrow><mo fence="true">[</mo><mtext> </mtext><munder><mo>∑</mo><mrow><mi>c</mi><mo>∈</mo><msub><mi>S</mi><mi>k</mi></msub></mrow></munder><msub><mi>E</mi><mi>c</mi></msub><mo>=</mo><msub><mi>R</mi><mi>k</mi></msub><mtext> </mtext><mo fence="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">f_s(k) = \Pr\left[\ \sum_{c \in S_k} E_c = R_k\ \right]</annotation></semantics></math></span></div>
       <h3>5. Converted cost, rule of thumb</h3><p>2 recycled runes always cost your next turn a play; 1 does only when that turn's cards would have used every rune.</p>
-      <div class="tex">$$V(E,P,s) = E + \lambda_s(t)\left[\left\lfloor \frac{P}{2} \right\rfloor + (P \bmod 2)\, f_s(t+1)\right]$$</div>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>V</mi><mo stretchy="false">(</mo><mi>E</mi><mo separator="true">,</mo><mi>P</mi><mo separator="true">,</mo><mi>s</mi><mo stretchy="false">)</mo><mo>=</mo><mi>E</mi><mo>+</mo><msub><mi>λ</mi><mi>s</mi></msub><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mrow><mo fence="true">[</mo><mrow><mo fence="true">⌊</mo><mfrac><mi>P</mi><mn>2</mn></mfrac><mo fence="true">⌋</mo></mrow><mo>+</mo><mo stretchy="false">(</mo><mi>P</mi><mtext> </mtext><mo lspace="0.22em" rspace="0.22em"><mrow><mi mathvariant="normal">m</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">d</mi></mrow></mo><mtext> </mtext><mn>2</mn><mo stretchy="false">)</mo><mtext> </mtext><msub><mi>f</mi><mi>s</mi></msub><mo stretchy="false">(</mo><mi>t</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo><mo fence="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">V(E,P,s) = E + \lambda_s(t)\left[\left\lfloor \frac{P}{2} \right\rfloor + (P \bmod 2)\, f_s(t+1)\right]</annotation></semantics></math></span></div>
       <h3>6. The full version</h3><p>Each turn until all runes are out or the game ends: your best turn with every rune, minus your best turn without the recycled ones.</p>
-      <div class="tex">$$V(E,P,s) = E + \sum_{k=t+1}^{\min(T^*,\,X)} \Big[\,U_k(R_k) - U_k(R_k - P)\,\Big]$$</div>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>V</mi><mo stretchy="false">(</mo><mi>E</mi><mo separator="true">,</mo><mi>P</mi><mo separator="true">,</mo><mi>s</mi><mo stretchy="false">)</mo><mo>=</mo><mi>E</mi><mo>+</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mi>t</mi><mo>+</mo><mn>1</mn></mrow><mrow><mi>min</mi><mo>⁡</mo><mo stretchy="false">(</mo><msup><mi>T</mi><mo>∗</mo></msup><mo separator="true">,</mo><mtext> </mtext><mi>X</mi><mo stretchy="false">)</mo></mrow></munderover><mo fence="false" stretchy="true" minsize="1.8em" maxsize="1.8em">[</mo><mtext> </mtext><msub><mi>U</mi><mi>k</mi></msub><mo stretchy="false">(</mo><msub><mi>R</mi><mi>k</mi></msub><mo stretchy="false">)</mo><mo>−</mo><msub><mi>U</mi><mi>k</mi></msub><mo stretchy="false">(</mo><msub><mi>R</mi><mi>k</mi></msub><mo>−</mo><mi>P</mi><mo stretchy="false">)</mo><mtext> </mtext><mo fence="false" stretchy="true" minsize="1.8em" maxsize="1.8em">]</mo></mrow><annotation encoding="application/x-tex">V(E,P,s) = E + \sum_{k=t+1}^{\min(T^*,\,X)} \Big[\,U_k(R_k) - U_k(R_k - P)\,\Big]</annotation></semantics></math></span></div>
       <h3>7. Calibrating λ, and the Power tax</h3><p>μ is formula 6 played out in simulated games: the Energy lost by recycling one more rune on turn t with D already recycled. λ makes formula 5 match it. A card with P Power pays the marginal prices as D climbs, so each Power costs more than the last. The headline V on this page is E + π.</p>
-      <div class="tex">$$\lambda_s(t) = \frac{\mu_s(t,0)}{f_s(t+1)} \qquad\qquad \pi = \sum_{j=0}^{P-1} \mu_s(t,\,D+j)$$</div>
-      <p class="sub">The rune is actually missing on every turn up to min(T*, X), not just t + 1; λ folds the later turns in. Every option on the same turn shares the same λ and f, so comparisons on a turn are unaffected.</p>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>λ</mi><mi>s</mi></msub><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><mrow><msub><mi>μ</mi><mi>s</mi></msub><mo stretchy="false">(</mo><mi>t</mi><mo separator="true">,</mo><mn>0</mn><mo stretchy="false">)</mo></mrow><mrow><msub><mi>f</mi><mi>s</mi></msub><mo stretchy="false">(</mo><mi>t</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo></mrow></mfrac><mspace width="2em"/><mspace width="2em"/><mi>π</mi><mo>=</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>P</mi><mo>−</mo><mn>1</mn></mrow></munderover><msub><mi>μ</mi><mi>s</mi></msub><mo stretchy="false">(</mo><mi>t</mi><mo separator="true">,</mo><mtext> </mtext><mi>D</mi><mo>+</mo><mi>j</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\lambda_s(t) = \frac{\mu_s(t,0)}{f_s(t+1)} \qquad\qquad \pi = \sum_{j=0}^{P-1} \mu_s(t,\,D+j)</annotation></semantics></math></span></div>
+      <p class="sub">The rune is actually missing on every turn up to <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>min</mi><mo>⁡</mo><mo stretchy="false">(</mo><msup><mi>T</mi><mo>∗</mo></msup><mo separator="true">,</mo><mi>X</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\min(T^*, X)</annotation></semantics></math></span>, not just <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">t + 1</annotation></semantics></math></span>; λ folds the later turns in. Every option on the same turn shares the same λ and f, so comparisons on a turn are unaffected.</p>
       <h3>How the numbers were made</h3>
       <ul><li>Monte Carlo over the 961 legal units, spells and gear (ban list of 23 Nov 2026): 15 domain pairs × 1,000 games × both seats. Decks are 39 cards drawn at random from the pair's pool. No mulligans.</li>
       <li>Each turn the player plays the combination of cards in hand with the most total Energy the runes allow, Power paid in the right domain, charging μ for each Power. μ is re-measured under that play until it stops changing (4 to 7 rounds).</li>
@@ -449,8 +584,8 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
     </div>
     <div class="panel" data-p="formula">
       <h3>Your deck's Power tax</h3>
-      <div class="tex">$$\pi_{\text{deck}} = \lambda_s(t)\left[\left\lfloor \frac{P}{2} \right\rfloor + (P \bmod 2)\, f^{\text{deck}}_s(t+1)\right]$$</div>
-      <p>t is the first turn the card can come down. λ comes from the simulated tables (your pair's on turn 2 if you choose "My pair"). The comparison column runs the same quick simulation on 20 random 39-card decks from your pair's pool, with a 6/6 split, so both sides are measured the same way.</p>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>π</mi><mtext>deck</mtext></msub><mo>=</mo><msub><mi>λ</mi><mi>s</mi></msub><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mrow><mo fence="true">[</mo><mrow><mo fence="true">⌊</mo><mfrac><mi>P</mi><mn>2</mn></mfrac><mo fence="true">⌋</mo></mrow><mo>+</mo><mo stretchy="false">(</mo><mi>P</mi><mtext> </mtext><mo lspace="0.22em" rspace="0.22em"><mrow><mi mathvariant="normal">m</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">d</mi></mrow></mo><mtext> </mtext><mn>2</mn><mo stretchy="false">)</mo><mtext> </mtext><msubsup><mi>f</mi><mi>s</mi><mtext>deck</mtext></msubsup><mo stretchy="false">(</mo><mi>t</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo><mo fence="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">\pi_{\text{deck}} = \lambda_s(t)\left[\left\lfloor \frac{P}{2} \right\rfloor + (P \bmod 2)\, f^{\text{deck}}_s(t+1)\right]</annotation></semantics></math></span></div>
+      <p>t is the first turn the card can come down, and <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>f</mi><mi>s</mi><mtext>deck</mtext></msubsup><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">f^{\text{deck}}_s(k)</annotation></semantics></math></span> is the share of your simulated turns k whose cards add up to exactly your runes. λ comes from the simulated tables (your pair's on turn 2 if you choose "My pair"). The comparison column runs the same quick simulation on 20 random 39-card decks from your pair's pool, with a 6/6 split, so both sides are measured the same way.</p>
       <h3>The quick simulation</h3>
       <ul><li>Shuffle your cards and a 12-rune deck with your split. Draw 4, then 1 a turn. Channel 2 runes a turn, 3 on your first turn going second.</li>
       <li>Each turn, play the cards with the most total Energy your runes allow, Power paid with runes of the card's domain (two-domain and colourless cards: either). Ties go to less Power.</li>
@@ -467,14 +602,47 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
     </div>
   </div>
 
+  <div data-for="croc" hidden>
+    <div class="panel" data-p="how">
+      <p>Three problems, from my thesis. <b>Card advantage:</b> Fury / Body has little to no card draw, and what exists isn't consistent. <b>Deramping:</b> every legend use recycles 2 runes, and most good units need Power on top. <b>Units only:</b> the legend's Energy can't pay for spells, so you can't use it defensively.</p>
+      <p>The philosophy: race. You have maybe 3 turns, 4 at most, to put the opponent in an unwinnable state. If the game is even, you lose. The maths on this tab says how expensive that race is: the legend's Energy is borrowed against your future runes, and the interest is high early.</p>
+    </div>
+    <div class="panel" data-p="formula">
+      <h3>Croc Index</h3>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>Croc</mtext><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>=</mo><mn>2</mn><mo>−</mo><msub><mi>π</mi><mn>2</mn></msub><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="2em"/><msub><mi>π</mi><mn>2</mn></msub><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>=</mo><msub><mi>μ</mi><mi>s</mi></msub><mo stretchy="false">(</mo><mi>t</mi><mo separator="true">,</mo><mi>D</mi><mo stretchy="false">)</mo><mo>+</mo><msub><mi>μ</mi><mi>s</mi></msub><mo stretchy="false">(</mo><mi>t</mi><mo separator="true">,</mo><mi>D</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\text{Croc}(t) = 2 - \pi_2(t), \qquad \pi_2(t) = \mu_s(t, D) + \mu_s(t, D+1)</annotation></semantics></math></span></div>
+      <p>The 2 Energy the legend adds, minus the Power tax of the 2 runes it recycles (Body / Fury prices): the Energy you're expected to fail to deploy on later turns, through your turn X, because those runes are missing. Negative means one use leaves you in the hole.</p>
+      <h3>Energy race</h3>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>R</mi><mi>k</mi></msub><mo>=</mo><mi>min</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>12</mn><mo separator="true">,</mo><mtext> </mtext><mn>2</mn><mi>k</mi><mo>+</mo><mi>s</mi><mo>−</mo><msub><mi>D</mi><mi>k</mi></msub><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="2em"/><msub><mtext>Energy</mtext><mi>k</mi></msub><mo>=</mo><msub><mi>R</mi><mi>k</mi></msub><mo>+</mo><mn>2</mn><msub><mi>u</mi><mi>k</mi></msub><mo separator="true">,</mo><mspace width="2em"/><msub><mi>D</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>D</mi><mi>k</mi></msub><mo>+</mo><mn>2</mn><msub><mi>u</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">R_k = \min(12,\ 2k + s - D_k), \qquad \text{Energy}_k = R_k + 2u_k, \qquad D_{k+1} = D_k + 2u_k</annotation></semantics></math></span></div>
+      <p><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>u</mi><mi>k</mi></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">u_k = 1</annotation></semantics></math></span> on turns you use the legend and 0 otherwise. Runes left when Rage Fueled attacks are <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>R</mi><mi>k</mi></msub><mo>−</mo><mn>2</mn><msub><mi>u</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">R_k - 2u_k</annotation></semantics></math></span>, minus any other Power you pay; his sweep is on when that is at most 4. The opponent's Energy is <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>min</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>12</mn><mo separator="true">,</mo><mtext> </mtext><mn>2</mn><mi>k</mi><mo>+</mo><mn>1</mn><mo>−</mo><mi>s</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\min(12,\ 2k + 1 - s)</annotation></semantics></math></span>.</p>
+      <h3>Deramping</h3>
+      <p>On R runes, with <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">ℓ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\ell = 1</annotation></semantics></math></span> if you use the legend and <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">a = 1</annotation></semantics></math></span> if you accelerate:</p>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>Energy</mtext><mo>=</mo><mi>R</mi><mo>+</mo><mn>2</mn><mi mathvariant="normal">ℓ</mi><mo separator="true">,</mo><mspace width="2em"/><mtext>recycled</mtext><mo>=</mo><mi>P</mi><mo>+</mo><mi>a</mi><mo>+</mo><mn>2</mn><mi mathvariant="normal">ℓ</mi><mo separator="true">,</mo><mspace width="2em"/><msub><mi>R</mi><mtext>next</mtext></msub><mo>=</mo><mi>min</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>12</mn><mo separator="true">,</mo><mtext> </mtext><mi>R</mi><mo>−</mo><mtext>recycled</mtext><mo>+</mo><mn>2</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\text{Energy} = R + 2\ell, \qquad \text{recycled} = P + a + 2\ell, \qquad R_{\text{next}} = \min(12,\ R - \text{recycled} + 2)</annotation></semantics></math></span></div>
+      <p>The play works if <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mo>+</mo><mi>a</mi><mo>≤</mo><mi>R</mi><mo>+</mo><mn>2</mn><mi mathvariant="normal">ℓ</mi></mrow><annotation encoding="application/x-tex">E + a \le R + 2\ell</annotation></semantics></math></span> and <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>recycled</mtext><mo>≤</mo><mi>R</mi></mrow><annotation encoding="application/x-tex">\text{recycled} \le R</annotation></semantics></math></span>. Leftover Energy is <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><mo>+</mo><mn>2</mn><mi mathvariant="normal">ℓ</mi><mo>−</mo><mi>E</mi><mo>−</mo><mi>a</mi></mrow><annotation encoding="application/x-tex">R + 2\ell - E - a</annotation></semantics></math></span>; the legend's 2 can only go to units.</p>
+      <h3>Coalesced Energy</h3>
+      <p>Developing gives d Energy a turn (d = 6 going first, 7 going second: your runes plus the legend's 2). Coalesced gives 0 on the setup turn c and 8 every turn after. Over n turns from the setup turn:</p>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>Gap</mtext><mo stretchy="false">(</mo><mi>n</mi><mo stretchy="false">)</mo><mo>=</mo><mn>8</mn><mo stretchy="false">(</mo><mi>n</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo><mo>−</mo><mi>d</mi><mtext> </mtext><mi>n</mi><mo separator="true">,</mo><mspace width="2em"/><mtext>catches up when </mtext><mi>n</mi><mo>≥</mo><mfrac><mn>8</mn><mrow><mn>8</mn><mo>−</mo><mi>d</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">\text{Gap}(n) = 8(n-1) - d\,n, \qquad \text{catches up when } n \ge \frac{8}{8-d}</annotation></semantics></math></span></div>
+      <p>Going first, n = 4: the setup turn plus 3 more. With board-time, a play on turn k counts <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>X</mi><mo>−</mo><mi>k</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(X - k + 1)</annotation></semantics></math></span> times; Coalesced catches up when</p>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mn>8</mn><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mi>c</mi><mo>+</mo><mn>1</mn></mrow><mi>X</mi></munderover><mo stretchy="false">(</mo><mi>X</mi><mo>−</mo><mi>k</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo><mtext> </mtext><mo>≥</mo><mtext> </mtext><mi>d</mi><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mi>c</mi></mrow><mi>X</mi></munderover><mo stretchy="false">(</mo><mi>X</mi><mo>−</mo><mi>k</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo><mtext>  </mtext><mo>⟺</mo><mtext>  </mtext><mn>8</mn><mo stretchy="false">(</mo><mi>n</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo><mo>≥</mo><mi>d</mi><mtext> </mtext><mo stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="1em"/><mi>n</mi><mo>=</mo><mi>X</mi><mo>−</mo><mi>c</mi><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">8 \sum_{k=c+1}^{X} (X-k+1) \ \ge\ d \sum_{k=c}^{X} (X-k+1) \iff 8(n-1) \ge d\,(n+1), \quad n = X - c + 1</annotation></semantics></math></span></div>
+      <h3>Stop chance and points</h3>
+      <p>With A ways to stop you in their 39: on their turn 1 a share <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mn>1</mn></msub><mo>=</mo><mn>0.30</mn></mrow><annotation encoding="application/x-tex">w_1 = 0.30</annotation></semantics></math></span> can be used (instant kinds, 3 Energy). On their turn 2 they face your turn-2 board of D Might (D = 4 + the Might you add); a share <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mn>2</mn></msub><mo stretchy="false">(</mo><mi>D</mi><mo stretchy="false">)</mo><mo>=</mo><mn>0.85</mn><mo>×</mo><mi>v</mi><mo stretchy="false">(</mo><mi>D</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">w_2(D) = 0.85 \times v(D)</annotation></semantics></math></span> can be cast and still beats it, and their turn-1 unit alone has D+ Might with chance <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mo stretchy="false">(</mo><mi>D</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">b(D)</annotation></semantics></math></span>, both measured on the card pool:</p>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>S</mi><mn>1</mn></msub><mo>=</mo><mn>1</mn><mo>−</mo><mfrac><mrow><mo fence="true">(</mo><mfrac linethickness="0px"><mrow><mn>39</mn><mo>−</mo><mi>A</mi><msub><mi>w</mi><mn>1</mn></msub></mrow><mn>5</mn></mfrac><mo fence="true">)</mo></mrow><mrow><mo fence="true">(</mo><mfrac linethickness="0px"><mn>39</mn><mn>5</mn></mfrac><mo fence="true">)</mo></mrow></mfrac><mo separator="true">,</mo><mspace width="2em"/><msub><mi>S</mi><mn>2</mn></msub><mo>=</mo><mn>1</mn><mo>−</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><mn>1</mn><mo>−</mo><mi>b</mi><mo stretchy="false">(</mo><mi>D</mi><mo stretchy="false">)</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo><mtext> </mtext><mfrac><mrow><mo fence="true">(</mo><mfrac linethickness="0px"><mrow><mn>39</mn><mo>−</mo><mi>A</mi><msub><mi>w</mi><mn>2</mn></msub><mo stretchy="false">(</mo><mi>D</mi><mo stretchy="false">)</mo></mrow><mn>6</mn></mfrac><mo fence="true">)</mo></mrow><mrow><mo fence="true">(</mo><mfrac linethickness="0px"><mn>39</mn><mn>6</mn></mfrac><mo fence="true">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">S_1 = 1 - \frac{\binom{39 - A w_1}{5}}{\binom{39}{5}}, \qquad S_2 = 1 - \big(1-b(D)\big)\,\frac{\binom{39 - A w_2(D)}{6}}{\binom{39}{6}}</annotation></semantics></math></span></div>
+      <p>The turn-3 hold needs both: <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msub><mi>S</mi><mn>1</mn></msub><mo stretchy="false">)</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msub><mi>S</mi><mn>2</mn></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(1-S_1)(1-S_2)</annotation></semantics></math></span>.</p>
+      <p>Points by your turn 3: Kai'Sa <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msub><mi>S</mi><mn>1</mn></msub><mo stretchy="false">)</mo><mo>+</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msub><mi>S</mi><mn>1</mn></msub><mo stretchy="false">)</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msub><mi>S</mi><mn>2</mn></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(1 - S_1) + (1-S_1)(1 - S_2)</annotation></semantics></math></span>; Confront + Hopeful <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>+</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msub><mi>S</mi><mn>1</mn></msub><mo stretchy="false">)</mo><mo>+</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msub><mi>S</mi><mn>1</mn></msub><mo stretchy="false">)</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msub><mi>S</mi><mn>2</mn></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">1 + (1 - S_1) + (1-S_1)(1 - S_2)</annotation></semantics></math></span>; the runt line the same as Kai'Sa with its own D (runt 2 + its turn-2 unit). Pace needed <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mo stretchy="false">(</mo><mn>8</mn><mo>−</mo><mtext>points</mtext><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mi>X</mi><mo>−</mo><mn>3</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">= (8 - \text{points}) / (X - 3)</annotation></semantics></math></span>.</p>
+      <h3>Openers</h3>
+      <p>For card groups with <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>K</mi><mn>1</mn></msub><mo separator="true">,</mo><mo>…</mo><mo separator="true">,</mo><msub><mi>K</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">K_1, \dots, K_m</annotation></semantics></math></span> copies in a 39-card deck, the chance of exactly <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mn>1</mn></msub><mo separator="true">,</mo><mo>…</mo><mo separator="true">,</mo><msub><mi>x</mi><mi>m</mi></msub></mrow><annotation encoding="application/x-tex">x_1, \dots, x_m</annotation></semantics></math></span> of them in n cards:</p>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><msub><mi>x</mi><mn>1</mn></msub><mo separator="true">,</mo><mo>…</mo><mo separator="true">,</mo><msub><mi>x</mi><mi>m</mi></msub><mo stretchy="false">)</mo><mo>=</mo><mfrac><mrow><munder><mo>∏</mo><mi>i</mi></munder><mrow><mo fence="true">(</mo><mfrac linethickness="0px"><msub><mi>K</mi><mi>i</mi></msub><msub><mi>x</mi><mi>i</mi></msub></mfrac><mo fence="true">)</mo></mrow><mtext> </mtext><mrow><mo fence="true">(</mo><mfrac linethickness="0px"><mrow><mn>39</mn><mo>−</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>K</mi><mi>i</mi></msub></mrow><mrow><mtext> </mtext><mi>n</mi><mo>−</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>x</mi><mi>i</mi></msub><mtext> </mtext></mrow></mfrac><mo fence="true">)</mo></mrow></mrow><mrow><mo fence="true">(</mo><mfrac linethickness="0px"><mn>39</mn><mi>n</mi></mfrac><mo fence="true">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">P(x_1,\dots,x_m) = \frac{\prod_i \binom{K_i}{x_i}\ \binom{39 - \sum_i K_i}{\,n - \sum_i x_i\,}}{\binom{39}{n}}</annotation></semantics></math></span></div>
+      <p>n = 5 by your turn-1 draw (4 + 1). With the mulligan, hands that miss set aside up to 2 cards outside the line and draw that many plus your draws from the other 35.</p>
+    </div>
+    <div class="panel" data-p="take"><ul id="croc-take"></ul></div>
+  </div>
   <div data-for="cards" hidden>
     <div class="panel" data-p="how">
       <p>Every card on one Energy scale. The converted cost V is the card's Energy cost plus its Power tax, with the card played on the first turn it can come down, no runes already recycled, and the game ending on your turn 6 unless you change it on the Power tab.</p>
       <p>It's the answer to "what does this card really cost?" on those defaults. Played later, the same card's Power tax is lower; see the Power tab.</p>
     </div>
     <div class="panel" data-p="formula">
-      <div class="tex">$$V = E + \pi, \qquad \pi = \sum_{j=0}^{P-1} \mu_s(\tau,\,j)$$</div>
-      <p>τ is the first turn with enough runes for both the Energy and the Power. Where too few simulated games reached a state (for example 2 Power on turn 1), the rule of thumb (formula 5) fills in.</p>
+      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>V</mi><mo>=</mo><mi>E</mi><mo>+</mo><mi>π</mi><mo separator="true">,</mo><mspace width="2em"/><mi>π</mi><mo>=</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>P</mi><mo>−</mo><mn>1</mn></mrow></munderover><msub><mi>μ</mi><mi>s</mi></msub><mo stretchy="false">(</mo><mi>τ</mi><mo separator="true">,</mo><mtext> </mtext><mi>j</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">V = E + \pi, \qquad \pi = \sum_{j=0}^{P-1} \mu_s(\tau,\,j)</annotation></semantics></math></span></div>
+      <p>τ is the first turn with enough runes for both the Energy and the Power: <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>R</mi><mi>τ</mi></msub><mo>≥</mo><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>E</mi><mo separator="true">,</mo><mi>P</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">R_\tau \ge \max(E, P)</annotation></semantics></math></span>. Where too few simulated games reached a state (for example 2 Power on turn 1), the rule of thumb (formula 5) fills in.</p>
       <ul><li>"Right runes on curve" is the chance you have enough runes of the card's domain that turn, from your rune split.</li>
       <li>A two-domain card can be paid with runes of either of its domains in your pair. Cards with a domain outside your pair show "not in pair".</li></ul>
     </div>
@@ -507,7 +675,7 @@ const POOL=POOLRAW.c.map(r=>({name:r[0],type:r[1],domain:r[2],energy:+r[3]||0,po
 const LEGENDS=POOLRAW.l.map(r=>({name:r[0],domain:r[1],banned:!!r[2]})).filter(l=>!l.banned).sort((a,b)=>a.name.localeCompare(b.name));
 const CARDS=POOL.filter(c=>!c.banned);
 const DOMS=['Body','Calm','Chaos','Fury','Mind','Order'];
-const S={seat:0,pt:2,pp:1,pe:4,pd:0,px:6,ap:0,da:3,db:0,ra:6,pdom:0,pair:1,dn:39,dk:3,dq:1,dt:2,dm:1,dx:0,dseat:0};
+const S={ad:2,ar:3,ce:2,cf:4,oa:11,ct:2,cd:0,cu:254,cr:4,cl:1,ca:0,seat:0,pt:2,pp:1,pe:4,pd:0,px:6,ap:0,da:3,db:0,ra:6,pdom:0,pair:1,dn:39,dk:3,dq:1,dt:2,dm:1,dx:0,dseat:0};
 const nums=['pt','pp','pe','pd','px','dn','dk','dq','dt'];
 let view='power';
 const fmt=(x,d=2)=>(+x.toFixed(d)).toString();
@@ -952,6 +1120,217 @@ function copyOut(txt,label){const m=$('kmsg');if(!txt){m.textContent='Nothing to
 $('kcopy').addEventListener('click',()=>copyOut(DECK.size?deckText():'','deck list'));
 $('kcopyr').addEventListener('click',()=>{const a=tableText('k-table');copyOut(a?a+'\n\n'+tableText('k-ftab'):'','results table')});
 
+/* ---------- The Croc Index ---------- */
+// Ways to stop a 4-Might holder (card pool, by functional tags): removal that kills 4 Might, bounce/stun/displacement,
+// Ambush/hidden units, combat tricks/pumps. 276 in the pool, about 11.5 per random 39.
+// Their turn 1 (3 Energy, units can't attack yet): only instant kinds at <=3 cost work: 30.1% of them.
+// Their turn 2 (5 Energy, their turn-1 unit can attack): anything at <=5 cost: 84.8%. Their turn-1 unit has 4+ Might 7.9% of the time.
+const W1=0.301,W2=0.848,BIG1=0.079;
+function stopW(A,n,w){const K=A*w,lo=Math.floor(K),hi=Math.ceil(K),f=k=>1-C(39-k,n)/C(39,n);return lo===hi?f(lo):f(lo)+(K-lo)*(f(hi)-f(lo))}
+// Share of turn-2-castable stoppers that still beat your battlefield when you hold D total Might and r Might is left after
+// they remove your biggest unit; B[D] = chance their turn-1 unit alone has D+ Might. From the card pool (turn-1 units: cost 3 or less).
+const STOPW={"W":{"2":{"0":0.9982,"1":0.9956},"3":{"0":0.9784,"1":0.9741,"2":0.9398},"4":{"0":0.9012,"1":0.897,"2":0.8419,"3":0.7548},"5":{"0":0.746,"1":0.7417,"2":0.6867,"3":0.5471,"4":0.4243},"6":{"0":0.5808,"1":0.5765,"2":0.5215,"3":0.3819,"4":0.1851,"5":0.1653},"7":{"0":0.5047,"1":0.5004,"2":0.4449,"3":0.3052,"4":0.1085,"5":0.0767,"6":0.0754},"8":{"0":0.4684,"1":0.4642,"2":0.4086,"3":0.2676,"4":0.0708,"5":0.0391,"6":0.037},"9":{"0":0.4491,"1":0.4448,"2":0.3893,"3":0.2483,"4":0.0495,"5":0.0178,"6":0.0157},"10":{"0":0.4397,"1":0.4354,"2":0.3799,"3":0.2388,"4":0.0401,"5":0.0081,"6":0.0059},"11":{"0":0.4365,"1":0.4322,"2":0.3767,"3":0.2356,"4":0.0369,"5":0.0049,"6":0.0027},"12":{"0":0.436,"1":0.4317,"2":0.3762,"3":0.2351,"4":0.0364,"5":0.0044,"6":0.0022}},"B":{"2":0.8627,"3":0.5392,"4":0.0833,"5":0.0098,"6":0.0049,"7":0.0,"8":0.0,"9":0.0,"10":0.0,"11":0.0,"12":0.0}};
+const w2=(D,r)=>{D=Math.max(2,Math.min(12,D));const row=STOPW.W[D];if(!row)return 0;r=Math.max(0,Math.min(r,D-1));while(row[r]==null&&r>0)r--;return row[r]??0};
+const b2=D=>STOPW.B[Math.max(2,Math.min(12,D))]??0;
+function stopT2(A,D,r){return 1-(1-b2(D))*(1-stopW(A,6,W2*w2(D,r)))}
+
+// Share of answers (removal that kills a 4-Might unit, 48 in the card pool) castable with E Energy and E runes for Power
+const ANS_SHARE=[0,0.083,0.375,0.521,0.729,0.812,0.875,0.917,0.979,1,1,1,1];
+const ansShare=E=>ANS_SHARE[Math.max(0,Math.min(12,E))];
+function stopAt(A,n,E){const K=A*ansShare(E),lo=Math.floor(K),hi=Math.ceil(K),f=k=>1-C(39-k,n)/C(39,n);return lo===hi?f(lo):f(lo)+(K-lo)*(f(hi)-f(lo))}
+
+const CROC_LIST=`Legend:
+1 Renekton, Butcher of the Sands
+
+Champion:
+1 Renekton, Rage Fueled
+
+MainDeck:
+2 Akshan, Mischievous
+3 Angle Shot
+2 Bilgewater Tracker
+1 Cataclysm
+3 Confront
+2 Gem Jammer
+2 Grim Apothecary
+1 Inviolus Vox
+3 K'Sante, Courageous
+3 Kai'Sa, Survivor
+3 Kinkou Initiate
+3 Noxus Hopeful
+3 Repulse
+3 Skyfall of Areion
+3 Trinity Force
+2 Veteran Poro
+
+Battlefields:
+1 Black Market
+1 Grove of the God-Willow
+1 Reckoner's Arena
+
+Runes:
+8 Body Rune
+4 Fury Rune`;
+const BF=PAIRS.find(p=>p.key==='Body|Fury');
+let crocCard='Rengar, Trophy Hunter';
+const CROC_UNITS=(()=>{const deckN=["Kai'Sa, Survivor",'Noxus Hopeful',"K'Sante, Courageous",'Akshan, Mischievous','Kinkou Initiate','Bilgewater Tracker','Grim Apothecary','Veteran Poro','Gem Jammer','Inviolus Vox','Renekton, Rage Fueled','Renekton, Brute'];
+  const fb=POOL.filter(c=>c.type==='Unit'&&!c.banned&&cardDoms(c).every(d=>d==='fury'||d==='body')).sort((a,b)=>a.energy-b.energy||a.name.localeCompare(b.name));
+  const first=deckN.map(n=>POOL.find(c=>c.name===n)).filter(Boolean);
+  return{first,rest:fb.filter(c=>!deckN.includes(c.name))}})();
+$('cc').innerHTML=`<optgroup label="In the deck (and champions)">${CROC_UNITS.first.map(c=>`<option>${esc(c.name)}</option>`).join('')}</optgroup><optgroup label="Other Fury / Body units">${CROC_UNITS.rest.map(c=>`<option>${esc(c.name)}</option>`).join('')}</optgroup>`;
+$('cc').addEventListener('change',e=>{crocCard=e.target.value;croc()});
+$('cl').addEventListener('change',e=>{S.cl=e.target.checked?1:0;render()});
+$('ca').addEventListener('change',e=>{S.ca=e.target.checked?1:0;render()});
+$('cu-tog').innerHTML=[1,2,3,4,5,6,7,8].map(k=>`<button type="button" data-t="${k}" aria-pressed="false">T${k}</button>`).join('');
+$('cu-tog').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;S.cu^=1<<(+b.dataset.t-1);render()});
+document.querySelectorAll('[data-cu]').forEach(b=>b.addEventListener('click',()=>{S.cu=+b.dataset.cu;render()}));
+$('croc-load').addEventListener('click',()=>{$('kpaste').value=CROC_LIST;$('kload').click();location.hash='deck'});
+const OPG=[['K',"Kai'Sa, Survivor",3],['H','Noxus Hopeful',3],['C','Confront',3],['R','2-drop runts (Veteran Poro + Gem Jammer)',4]];
+const OPV={K:3,H:3,C:3,R:4};
+$('op-in').innerHTML=OPG.map(([k,l])=>`<label class="f" style="flex:1 1 180px"><span style="font-weight:600;font-size:15px">${esc(l)}</span><input type="number" min="0" max="12" step="1" value="${OPV[k]}" data-op="${k}" style="width:100%;margin-top:6px;padding:10px 12px;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px"></label>`).join('');
+$('op-in').addEventListener('input',e=>{const el=e.target.closest('[data-op]');if(!el)return;const v=parseInt(el.value);if(!isNaN(v)){OPV[el.dataset.op]=Math.max(0,Math.min(12,v));openers()}});
+const OPLINES=[["Kai'Sa",['K'],h=>h.K>=1],['Noxus Hopeful + Confront',['H','C'],h=>h.H>=1&&h.C>=1],['2-drop runt + Confront',['R','C'],h=>h.R>=1&&h.C>=1],['2-drop runt + Noxus Hopeful',['R','H'],h=>h.R>=1&&h.H>=1],['Any 2-drop runt',['R'],h=>h.R>=1],['Any turn-1 play (Kai\'Sa, a runt, or Hopeful + Confront)',['K','H','C','R'],h=>h.K>=1||h.R>=1||(h.H>=1&&h.C>=1)]];
+function mvDist(n,N,G){ // G: {key:copies}; yields [counts, prob]
+  const keys=Object.keys(G),oth=N-keys.reduce((a,k)=>a+G[k],0),out=[];
+  const rec=(i,cur,used,w)=>{if(i===keys.length){const r=n-used;if(r<0||r>oth)return;out.push([{...cur},w*C(oth,r)/C(N,n)]);return}
+    const k=keys[i];for(let x=0;x<=Math.min(G[k],n-used);x++){cur[k]=x;rec(i+1,cur,used+x,w*C(G[k],x))}};
+  rec(0,{},0,1);return out}
+function lineP(groups,test,mull,draws){const N=39,G={};for(const g of groups)G[g]=OPV[g];
+  if(!mull)return mvDist(4+draws,N,G).reduce((a,[h,p])=>a+(test(h)?p:0),0);
+  let tot=0;for(const [h,p] of mvDist(4,N,G)){if(test(h)){tot+=p;continue}
+    const inG=groups.reduce((a,g)=>a+h[g],0),m=Math.min(2,4-inG),G2={};for(const g of groups)G2[g]=G[g]-h[g];
+    tot+=p*mvDist(m+draws,N-4,G2).reduce((a,[h2,q])=>{const hh={};for(const g of groups)hh[g]=h[g]+h2[g];return a+(test(hh)?q:0)},0)}
+  return tot}
+function openers(){
+  $('op-t').innerHTML=`<thead><tr><th>Turn-1 line</th><th>No mulligan</th><th>With mulligan</th><th>By turn 2, with mulligan</th></tr></thead><tbody>${OPLINES.map(([l,g,f])=>`<tr><td>${esc(l)}</td><td>${pct(lineP(g,f,false,1))}</td><td><b>${pct(lineP(g,f,true,1))}</b></td><td>${pct(lineP(g,f,true,2))}</td></tr>`).join('')}</tbody>`;
+}
+function croc(){
+  const s=S.seat,X=S.px,D=S.cd,t=S.ct;
+  const idx=(ss,tt)=>{if(E(tt,ss,D)<2)return null;const pr=priceOf(2,ss,tt,D,X,BF);return pr.pi==null?null:{pi:pr.pi,i:pr.pi>0?2/pr.pi:Infinity,up:pr.how==='upper'||pr.how==='upper-x'}};
+  const cur=idx(s,t);
+  $('ci-big').textContent=!cur?'–':(cur.up?'≤ ':'')+fmt(cur.pi);
+  $('ci-net').textContent=!cur?'–':(cur.up?'≥ ':'')+(2-cur.pi>0.005?'+':'')+fmt(2-cur.pi);
+  $('ci-net').style.color=!cur?'':2-cur.pi>=0?'var(--keep)':'var(--loss)';
+  const seatW=s?'going second':'going first';
+  let firstGood=null;for(let k=1;k<=12;k++){const r=idx(s,k);if(r&&r.i>=1){firstGood=k;break}}
+  $('ci-say').textContent=!cur?`On your turn ${t} ${seatW}${D?` with ${D} runes missing`:''} you don't have 2 runes to recycle.`
+    :cur.i===Infinity?`From your turn ${t} all 12 runes are out: the 2 recycled runes come straight back, so a use costs nothing later and you're a clean 2 Energy up.`
+    :`One use on your turn ${t} ${seatW}: +2 Energy now, then about ${fmt(cur.pi)} Energy you won't be able to spend on later turns while those 2 runes are missing. ${2-cur.pi<0?`That's ${fmt(cur.pi-2)} Energy in the hole from a single use.`:`You come out ${fmt(2-cur.pi)} Energy ahead.`} ${firstGood?`${seatW[0].toUpperCase()+seatW.slice(1)}${D?` with D = ${D}`:''}, the first turn a use doesn't leave you in the hole is turn ${firstGood}.`:''}`;
+  const cell=(ss,tt)=>{const r=idx(ss,tt);if(!r)return'<td>–</td><td>–</td>';const n=2-r.pi,cls=n>=0?'good':'bad';return `<td>${fmt(r.pi)}</td><td class="${cls}"${ss===s&&tt===t?' style="outline:2px solid var(--loss)"':''}>${n>0.005?'+':''}${fmt(n)}</td>`};
+  $('ci-t').innerHTML=`<thead><tr><th>Your turn</th><th>Lost later, first</th><th>Croc Index, first</th><th>Lost later, second</th><th>Croc Index, second</th></tr></thead><tbody>${[1,2,3,4,5,6].map(k=>`<tr${k===t?' style="font-weight:700"':''}><td>T${k}${k!==2?' <span class="sub">est.</span>':''}</td>${cell(0,k)}${cell(1,k)}</tr>`).join('')}</tbody>`;
+
+  // turn 1 only vs turn 2 only
+  const one=tt=>{const R=E(tt,s,D);if(R<2)return null;let worst=0,last=0;for(let k=tt+1;k<=X;k++){const d=E(k,s,D)-E(k,s,D+2);worst+=d;if(d)last=k}
+    const pr=priceOf(2,s,tt,D,X,BF);return{tt,R,now:R+2,worst,last,pi:pr.pi,how:pr.how}};
+  const a1=one(1),a2=one(2),fm=x=>x==null?'–':fmt(x),hole=x=>x==null?'–':(2-x>0.005?'+':'')+fmt(2-x);
+  const rowC=(lab,f)=>`<tr><td>${lab}</td><td>${a1?f(a1):'–'}</td><td>${a2?f(a2):'–'}</td></tr>`;
+  $('ci-cmp').innerHTML=`<thead><tr><th>${s?'Going second':'Going first'}</th><th>Turn 1 only</th><th>Turn 2 only</th></tr></thead><tbody>`+
+    rowC('Energy on that turn (runes + 2 for units)',o=>`<b>${o.now}</b> <span class="sub">(${o.R} + 2)</span>`)+
+    rowC('Biggest unit you can play that turn',o=>`${o.now}-drop`)+
+    rowC('Turns you start 2 runes short',o=>o.last?`T${o.tt+1}–T${o.last}`:'none')+
+    rowC(`Worst case: Energy lost by your turn ${X}`,o=>fmt(o.worst))+
+    rowC('Worst case: Croc Index',o=>`<span style="color:${2-o.worst>=0?'var(--keep)':'var(--loss)'};font-weight:700">${hole(o.worst)}</span>`)+
+    rowC('Expected Energy lost (simulated)',o=>`${fm(o.pi)}${o.how==='rule-missing'?' <span class="sub">rule of thumb</span>':o.how==='mu'&&o!==a2?'':''}`)+
+    rowC('Expected Croc Index',o=>`<span style="color:${o.pi!=null&&2-o.pi>=0?'var(--keep)':'var(--loss)'};font-weight:700">${hole(o.pi)}</span>`)+'</tbody>';
+  const r1=a1&&a1.how==='rule-missing';
+  $('ci-cmp-note').textContent=!a1||!a2?'':`${r1?`Turn 1's expected figure is the rule of thumb: too few simulated games recycled a second rune on turn 1 to measure it, and on turn 2 the rule of thumb comes out well under the measured price (3.50 against 6.12 going first), so turn 1's real hole is probably deeper than shown. `:''}On the worst case, which needs no simulation, using it on turn 1 costs ${fmt(a1.worst-a2.worst)} more Energy than waiting for turn 2, because the 2 missing runes hurt one extra turn. What turn 1 buys you is a ${a1.now}-drop on turn 1; turn 2 buys a ${a2.now}-drop on turn 2.`;
+
+  // points lead and stop chance
+  {const A=Math.max(0,Math.min(25,S.oa)),X=S.px,rest=Math.max(0,X-3);
+   const ad=Math.max(0,Math.min(6,S.ad)),adR=ad+2,S1=stopW(A,5,W1);
+   const S2=stopT2(A,4+ad,Math.min(4,ad)),S2r=stopT2(A,2+adR,Math.min(2,adR));
+   const h3=(1-S1)*(1-S2),h3r=(1-S1)*(1-S2r);
+   const lines=[['Runt, no legend',(1-S1)+h3r,0,`turn-2 conquer if it survives their turn 1; turn-3 hold if the runt plus your turn-2 unit (+${adR} Might, you have 4 runes) survive their turn 2`,['R'],h=>h.R>=1],
+     ["Kai'Sa (legend)",(1-S1)+h3,1-S1,`turn-2 conquer if she survives their turn 1; turn-3 hold if she plus your turn-2 unit (+${ad} Might) survive their turn 2; draws on conquer`,['K'],h=>h.K>=1],
+     ['Confront + Noxus Hopeful (legend)',1+(1-S1)+h3,1,`turn-1 conquer scored before they act; turn-2 hold if it survives their turn 1; turn-3 hold if it plus your turn-2 unit (+${ad} Might) survive their turn 2; Confront draws`,['H','C'],h=>h.H>=1&&h.C>=1]];
+   const base=lines[0][1];
+   $('pl-stop').innerHTML=[[pct(S1),`they can stop you on their turn 1: about ${fmt(A*W1,1)} of their ${A} usable (instant kinds, 3 Energy), 5 cards seen`],[pct(S2),`they can break your turn-2 board (${4+ad} Might) on their turn 2: ${pct(w2(4+ad,Math.min(4,ad)))} of their stoppers still work against it, 6 cards seen`],[`${rest}`,`your turns left after turn 3 (game ends on turn ${X})`]].map(([v,l])=>`<div class="kstat"><b>${v}</b><span>${l}</span></div>`).join('');
+   $('pl-t').innerHTML=`<thead><tr><th>Turn-1 line</th><th>How it scores</th><th>You have it (with mulligan)</th><th>Points by turn 3</th><th>Lead over runt line</th><th>Cards drawn</th><th>Still to score</th><th>Pace needed</th></tr></thead><tbody>${lines.map(([l,pts,card,how,g,f],i)=>{const left=Math.max(0,8-pts),pace=rest?left/rest:Infinity,ok=pace<=2.0001;
+     return `<tr><td><b>${esc(l)}</b></td><td style="text-align:left;min-width:16em">${esc(how)}</td><td>${pct(lineP(g,f,true,1))}</td><td><b>${fmt(pts)}</b></td><td>${i?((pts-base)>0.005?'+':'')+fmt(pts-base):'–'}</td><td>${fmt(card)}</td><td>${fmt(left,1)}</td><td class="${ok?'good':'bad'}">${isFinite(pace)?fmt(pace,1)+' a turn':'no turns left'}</td></tr>`}).join('')}</tbody>`;
+   const hp=lines[2][1],hpace=rest?(8-hp)/rest:Infinity;
+   $('pl-say').textContent=`With ${A} way${A===1?'':'s'} to stop you in their deck, Confront + Hopeful reaches turn 3 on ${fmt(hp)} points and needs ${isFinite(hpace)?fmt(hpace,1):'–'} a turn after that; Kai'Sa needs ${rest?fmt((8-lines[1][1])/rest,1):'–'}. ${(()=>{const ok=rest?lines.filter(x=>(8-x[1])/rest<=2.0001).map(x=>x[0].replace(' (legend)','').replace(', no legend','')):[];return !ok.length?'No line stays under the 2-a-turn ceiling: you need the game to last longer, or an opponent with fewer ways to stop you.':ok.length===lines.length?'Every line stays under the 2-a-turn ceiling at this game length.':`Under the 2-a-turn ceiling: ${ok.join(', ')}.`})()}`;
+   const As=[0,6,11,16,20];
+   $('pl-a').innerHTML=`<thead><tr><th>Ways to stop you in their deck</th>${As.map(a=>`<th${a===A?' style="color:var(--keep)"':''}>${a}</th>`).join('')}</tr></thead><tbody>${[['Stopped on their turn 1',a=>stopW(a,5,W1)],[`Turn-2 board (${4+ad} Might) broken on their turn 2`,a=>stopT2(a,4+ad,Math.min(4,ad))]].map(([l,f])=>`<tr><td>${l}</td>${As.map(a=>`<td>${pct(f(a))}</td>`).join('')}</tr>`).join('')}${[["Kai'Sa, points by turn 3",a=>(1-stopW(a,5,W1))*(2-stopT2(a,4+ad,Math.min(4,ad)))],['Confront + Hopeful, points by turn 3',a=>1+(1-stopW(a,5,W1))*(2-stopT2(a,4+ad,Math.min(4,ad)))]].map(([l,f])=>`<tr><td>${l}</td>${As.map(a=>`<td>${fmt(f(a))}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  }
+
+  // Coalesced Energy
+  {const s=S.seat,c=S.ce,F=Math.max(0,Math.min(12,S.cf)),X=S.px;
+   const dev=6+s,ce=8,H=Math.max(X,24);
+   let tD=0,tC=0,bD=0,bC=0,be=null,be2=null;const rows=[];
+   // raw catch-up: dev*n = ce*(n-1) over n turns from the setup turn
+   for(let n=1;n<=40;n++){if(be==null&&ce*(n-1)>=dev*n)be=c+n-1}
+   // board-time catch-up for a game ending on turn T: sum over plays of Energy x turns left
+   for(let T=c;T<=60;T++){let d=0,e=0;for(let k=c;k<=T;k++){d+=dev*(T-k+1);if(k>c)e+=ce*(T-k+1)}if(e>=d){be2=T;break}}
+   for(let k=c;k<=X;k++){const d=dev,e=k===c?0:ce;tD+=d;tC+=e;bD+=d*(X-k+1);bC+=e*(X-k+1);rows.push({k,d,e,tD,tC,bD,bC})}
+   $('ce-be').textContent=be?`turn ${be}`:'never';
+   $('ce-be2').textContent=be2?`turn ${be2}`:'never';
+   const pCard=drawP(c,39,3,1,true,0).P,pFury=atLeast(2,Math.min(12,2*c+s),12,F);
+   $('ce-stats').innerHTML=[[`${dev}`,'Energy a turn developing (a 4–6 drop)'],[`0 → ${ce}`,'Coalesced: setup turn, then each turn after (a 6–8 drop)'],[`${(ce-dev)}`,'extra Energy a turn after the setup'],[`${fmt(tC-tD,0)}`,`total Energy gap by your turn ${X}`],[pct(pCard*pFury),`you can cast it on turn ${c} (in hand ${pct(pCard)} × 2 Fury runes ${pct(pFury)})`]].map(([v,l])=>`<div class="kstat"><b>${v}</b><span>${l}</span></div>`).join('');
+   const seatW=s?'Going second':'Going first';
+   $('ce-say').textContent=`${seatW}, Coalesced costs a ${dev}-Energy play on turn ${c} and pays back ${ce-dev} a turn, so it takes ${be-c} more turns to catch up on total Energy: turn ${be}. Counting that early plays stay on the board longer, it needs the game to reach turn ${be2}. ${X>=be?`Your game (turn ${X}) is long enough on total Energy`:`Your game ends on turn ${X}, before it catches up`}${X>=be2?', and on board-time too.':X>=be?', but not on board-time.':'.'}${s?' Going second your base is already 5 runes, so it only adds 1 a turn.':''}`;
+
+   // value in turn-1 Energy, by the turn you play it
+   {const w=k=>(X-k+1)/X;
+    $('ce-w').innerHTML=`<thead><tr><th>Energy spent on your turn</th>${Array.from({length:X},(_,i)=>`<th>${i+1}</th>`).join('')}</tr></thead><tbody><tr><td>Worth in turn-1 Energy (game ends on turn ${X})</td>${Array.from({length:X},(_,i)=>`<td>${fmt(w(i+1))}</td>`).join('')}</tr></tbody>`;
+    const vals=[];
+    for(let cc=2;cc<=X;cc++){let give=dev*w(cc),get=0,raw=-dev;for(let k=cc+1;k<=X;k++){get+=(ce-dev)*w(k);raw+=ce-dev}vals.push({cc,give,get,net:get-give,raw})}
+    $('ce-val').innerHTML=`<thead><tr><th>Play Coalesced on turn</th><th>Give up now (turn-1 Energy)</th><th>Get back later (turn-1 Energy)</th><th>Net, in turn-1 Energy</th><th>Net, raw Energy</th></tr></thead><tbody>${vals.map(v=>`<tr${v.cc===c?' style="font-weight:700"':''}><td>T${v.cc}</td><td>${fmt(v.give)}</td><td>${fmt(v.get)}</td><td class="${v.net>=-1e-9?'good':'bad'}">${v.net>0.005?'+':''}${fmt(v.net)}</td><td class="${v.raw>=0?'good':'bad'}">${v.raw>0?'+':''}${v.raw}</td></tr>`).join('')}</tbody>`;
+    const best=vals.reduce((a,b)=>b.net>a.net?b:a,vals[0]),cur=vals.find(v=>v.cc===c);
+    $('ce-val-say').textContent=cur?`On turn ${c} you give up a ${dev}-Energy play worth ${fmt(cur.give)} turn-1 Energy and get ${ce-dev} extra a turn worth ${fmt(cur.get)} in total: net ${cur.net>0.005?'+':''}${fmt(cur.net)} turn-1 Energy. ${best.net>=0?`Best turn to play it with the game ending on turn ${X}: turn ${best.cc} (${best.net>0.005?'+':''}${fmt(best.net)}).`:`With the game ending on turn ${X}, it's negative on every turn you could play it: developing is better.`} It breaks even in turn-1 Energy when the game lasts to turn ${be2} (played on turn ${c}).`:'';
+   }
+   $('ce-tab').innerHTML=`<thead><tr><th>Your turn</th><th>Develop</th><th>Coalesced</th><th>Total: develop</th><th>Total: Coalesced</th><th>Gap</th><th>Board-time: develop</th><th>Board-time: Coalesced</th><th>Gap</th></tr></thead><tbody>${rows.map(r=>{const g=r.tC-r.tD,g2=r.bC-r.bD;return `<tr${r.k===c?' style="font-weight:700"':''}><td>T${r.k}${r.k===c?' (setup)':''}</td><td>${r.d}${r.d===dev?` <span class="sub">(${dev-2}–${dev} drop)</span>`:''}</td><td>${r.e}${r.e?` <span class="sub">(${ce-2}–${ce} drop)</span>`:''}</td><td>${r.tD}</td><td>${r.tC}</td><td class="${g>=0?'good':'bad'}">${g>0?'+':''}${g}</td><td>${r.bD}</td><td>${r.bC}</td><td class="${g2>=0?'good':'bad'}">${g2>0?'+':''}${g2}</td></tr>`}).join('')}</tbody>`;
+  }
+
+  // TL;DR (fixed: going first, game ends on your turn 6, Body / Fury)
+  {const t2=priceOf(2,0,2,0,6,BF).pi,hole=2-t2;
+   const race=start=>{let D=0,y=0,o=0;for(let k=1;k<=4;k++){const R=Math.min(12,2*k-D),u=k>=start&&R>=2?1:0;y+=R+2*u;D+=2*u;o+=Math.min(12,2*k+1)}return{y,o}};
+   const r1=race(1),r2=race(2);
+   let D=0,me=0,opp=0;for(let k=1;k<=6;k++){const R=Math.min(12,2*k-D),u=k>=2&&R>=2?1:0;me+=R+2*u;D+=2*u}for(let k=1;k<=8;k++)opp+=Math.min(12,2*k+1);
+   $('croc-tldr').innerHTML=`
+<li><b>The Croc Index on 1 use: ${fmt(hole)}.</b> One legend use on your turn 2 going first gives 2 Energy now and costs about ${fmt(t2)} you can't spend later. You're ${fmt(-hole)} Energy in the hole from a single use.</li>
+<li><b>The Energy differential: ${r2.y-r2.o} by turn 4 (${r1.y-r1.o} if you start on turn 1).</b> Using the legend every turn from turn 2, you've had ${r2.y} Energy to your opponent's ${r2.o}; from turn 1, ${r1.y}.</li>
+<li><b>Score per Energy: 1 point per ${fmt(me/8,1)} Energy.</b> You're racing to win by turn 6: 8 points from the ${me} Energy you get by then. Your opponent is trying to win by turn 8 and gets ${opp} Energy to do it, ${fmt(opp/8,1)} per point. You have to get ${fmt(opp/me,1)} times as much score out of every Energy.</li>`;
+  }
+  // Energy race
+  [...$('cu-tog').children].forEach(b=>b.setAttribute('aria-pressed',String(!!(S.cu>>(+b.dataset.t-1)&1))));
+  let Dk=0,cy=0,co=0,h='';const rows=[];
+  for(let k=1;k<=8;k++){const R=Math.max(0,Math.min(12,2*k+s-Dk)),u=(S.cu>>(k-1)&1)&&R>=2?1:0,en=R+2*u,left=R-2*u;
+    const Ro=Math.min(12,2*k+(1-s));cy+=en;co+=Ro;Dk+=2*u;rows.push({k,R,u,en,left,Ro,cy,co})}
+  $('cu-t').innerHTML=`<thead><tr><th>Your turn</th><th>Runes</th><th>Legend</th><th>Your Energy</th><th>Runes left</th><th>4 or fewer runes (sweep condition)</th><th>Opponent's Energy</th><th>Your total Energy</th><th>Their total Energy</th><th>Gap</th></tr></thead><tbody>${rows.map(r=>`<tr><td>T${r.k}</td><td>${r.R}</td><td>${r.u?'used':''}</td><td><b>${r.en}</b></td><td>${r.left}</td><td class="${r.left<=4?'good':''}">${r.left<=4?'on':'off'}</td><td>${r.Ro}</td><td>${r.cy}</td><td>${r.co}</td><td class="${r.cy-r.co>=0?'good':'bad'}">${r.cy-r.co>0?'+':''}${r.cy-r.co}</td></tr>`).join('')}</tbody>`;
+  const r4=rows[3];
+  $('cu-say').textContent=`${seatW[0].toUpperCase()+seatW.slice(1)}, by your turn 4 you've had ${r4.cy} Energy to their ${r4.co} (${r4.cy-r4.co>0?'+':''}${r4.cy-r4.co}). ${rows.filter(r=>r.u).length?`Your best single turn is ${Math.max(...rows.map(r=>r.en))} Energy.`:''} Sitting on 4 runes and using the legend each turn gives 6 Energy a turn and keeps Rage Fueled's sweep on.`;
+  // Deramp
+  const c=POOL.find(x=>x.name===crocCard)||CROC_UNITS.first[0];$('cc').value=c.name;$('cl').checked=!!S.cl;$('ca').checked=!!S.ca;
+  const R=S.cr,L=S.cl?2:0,cost=c.energy+(S.ca?1:0),pw=c.power+(S.ca?1:0)+L,avail=R+L,ok=cost<=avail&&pw<=R;
+  const left=avail-cost,next=Math.min(12,R-pw+2);
+  $('dr-stats').innerHTML=[[`${avail}`,`Energy available${L?' (2 for units only)':''}`],[`${cost}`,'Energy cost'],[`${pw}`,'runes recycled'],[ok?`${left}`:'–','Energy left over'],[ok?`${Math.max(0,next)}`:'–','runes next turn'],[ok?(R-pw<=4?'on':'off'):'–',"Rage Fueled sweep after"]].map(([v,l])=>`<div class="kstat"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+  $('dr-say').textContent=!ok?(pw>R?`You'd need to recycle ${pw} runes but only have ${R}.`:`You'd need ${cost} Energy but only have ${avail}.`)
+    :`${c.name} (${c.energy} Energy${c.power?`, ${c.power} Power`:''}${S.ca?', accelerated':''}) on ${R} runes${L?' with the legend':''}: you recycle ${pw} of your ${R} runes, have ${left} Energy left over${left?' (spells can use it only if it came from runes)':''}, and start next turn on ${Math.max(0,next)} runes.`;
+  // takeaways
+  const f1=[1,2,3,4,5,6].find(k=>{const r=idx(0,k);return r&&r.i>=1}),f2=[1,2,3,4,5,6].find(k=>{const r=idx(1,k);return r&&r.i>=1});
+  const t2=idx(0,2);
+  $('croc-take').innerHTML=`
+<li><b>One use puts you in the hole.</b> On your turn 2 going first, the legend's 2 Energy cost about ${t2?fmt(t2.pi):'–'} Energy you can't spend later (Body / Fury), so a single use leaves you ${t2?fmt(t2.pi-2):'–'} Energy behind. It stops putting you in the hole from turn ${f1??'–'} going first and turn ${f2??'–'} going second, with the game ending on your turn ${X}.</li>
+<li><b>Using it every turn from turn 1 going first</b> gives 16 Energy by turn 4 against the opponent's 24. Waiting until turn 2 gives 20. The thesis table, confirmed.</li>
+<li><b>The 4-rune sweet spot is real.</b> Going first, sitting on 4 runes and using the legend each turn means 6 Energy a turn, and you control 2 runes when Rage Fueled attacks, so his sweep is on.</li>
+<li><b>Going second, the turn-2 Rage Fueled doesn't sweep on turn 3.</b> You have 5 runes on turn 2; the legend leaves 3, and you're back to 5 on turn 3. You need a third rune recycled (another Power) to get to 4.</li>
+<li><b>Deramping:</b> Rengar, Trophy Hunter (5 Energy, 1 Power) on 4 runes with the legend recycles 3 runes and leaves 1 Energy you can't spend on spells. Kai'Sa accelerated on 4 runes also recycles 3.</li>
+<li><b>Coalesced Energy</b> trades the setup turn's 4–6 drop for a 6–8 drop every turn after. The body itself adds nothing: it stays in your base. Going first it catches up on total Energy 3 turns later (turn 5 if played on turn 2), but counting that early plays stay on the board longer, the game has to last to turn 8. Going second it only adds 1 a turn: turn 9 on total Energy.</li>
+<li><b>Openers:</b> going first you have a turn-1 play 70.2% of the time without a mulligan and 84.0% with a hard mulligan.</li>`;
+}
+$('sp-run').addEventListener('click',()=>{
+  $('sp-msg').textContent='Running 8,000 games…';
+  setTimeout(()=>{
+    const names=CROC_LIST.split('MainDeck:')[1].split('Battlefields:')[0].trim().split('\n').map(l=>{const m=l.match(/^(\d+)\s+(.+)$/);return{c:BYNAME.get(m[2])||POOL.find(x=>x.name===m[2]),w:+m[1]}}).filter(x=>x.c);
+    const sa=S.da,sb=S.db;S.da=DOMS.indexOf('Fury');S.db=DOMS.indexOf('Body');
+    const rows=[];for(const [lab,fury] of [['8 Body / 4 Fury',4],['7 Body / 5 Fury',5],['6 / 6',6]])for(const ss of [0,1]){const r=simDeck(names,ss,fury,2000);rows.push({lab,ss,r})}
+    S.da=sa;S.db=sb;
+    const vox=names.find(x=>x.c.name==='Inviolus Vox')?.c;
+    $('sp-t').innerHTML=`<thead><tr><th>Runes</th><th>Seat</th><th>Turns with a card stuck for colour</th><th>Uses every rune, T2</th><th>T3</th><th>T4</th><th>2 Fury runes by turn 4 (Inviolus Vox)</th></tr></thead><tbody>${rows.map(({lab,ss,r})=>`<tr><td>${lab}</td><td>${ss?'second':'first'}</td><td><b>${pct(r.strand)}</b></td><td>${pct(r.f[2])}</td><td>${pct(r.f[3])}</td><td>${pct(r.f[4])}</td><td>${pct(atLeast(2,runesSeen(4,ss),12,lab.startsWith('8')?4:lab.startsWith('7')?5:6))}</td></tr>`).join('')}</tbody>`;
+    $('sp-msg').textContent='';
+  },30);
+});
+
 /* ---------- UI ---------- */
 document.querySelectorAll('select[data-k]').forEach(el=>{el.innerHTML=DOMS.map((d,i)=>`<option value="${i}">${d}</option>`).join('');el.addEventListener('change',()=>{S[el.dataset.k]=+el.value;if(el.dataset.k==='da'||el.dataset.k==='db')S.ap=1;render()})});
 document.querySelectorAll('input[type=range][data-k],input[type=number][data-k]').forEach(el=>el.addEventListener('input',()=>{const v=parseFloat(el.value);if(isNaN(v))return;S[el.dataset.k]=Math.min(+el.max,Math.max(+el.min,v));render()}));
@@ -959,13 +1338,13 @@ $('cpair').addEventListener('change',e=>{S.pair=e.target.checked?1:0;render()});
 function syncInputs(){
   document.querySelectorAll('select[data-k],input[type=range][data-k],input[type=number][data-k]').forEach(el=>{if(document.activeElement!==el||el.type!=='number')el.value=S[el.dataset.k]});
   $('cpair').checked=!!S.pair;
-  const A=DOMS[S.da],B=DOMS[S.db];document.querySelectorAll('[data-split]').forEach(o=>o.textContent=`${A} ${S.ra} · ${B} ${12-S.ra}`);document.querySelectorAll('[data-x]').forEach(o=>o.textContent=S.px);
+  const A=DOMS[S.da],B=DOMS[S.db];document.querySelectorAll('[data-split]').forEach(o=>o.textContent=`${A} ${S.ra} · ${B} ${12-S.ra}`);document.querySelectorAll('[data-x]').forEach(o=>o.textContent=S.px);document.querySelectorAll('[data-o]').forEach(o=>o.textContent=S[o.dataset.o]);
   for(const k of nums){const el=$(k);if(el)el.value=S[k];const o=$('o-'+k);if(o)o.textContent=S[k]}
   $('dm').checked=!!S.dm;$('dx').checked=!!S.dx;$('dseat-wrap').hidden=!S.dx;
   document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.v===S[g.dataset.k]))));
 }
 function clamp(k,el){let v=parseFloat(el.value);if(isNaN(v))return false;const mn=+el.min,mx=+el.max;v=Math.min(mx,Math.max(mn,v));S[k]=v;return true}
-function render(){syncInputs();power();draw();cards();deck();save()}
+function render(){syncInputs();power();draw();cards();deck();croc();save()}
 for(const k of nums){const el=$(k);el.addEventListener('input',()=>{if(clamp(k,el)){power();draw();const o=$('o-'+k);if(o)o.textContent=S[k];save()}})}
 $('dm').addEventListener('change',e=>{S.dm=e.target.checked?1:0;render()});
 $('dx').addEventListener('change',e=>{S.dx=e.target.checked?1:0;render()});
@@ -981,18 +1360,15 @@ function setTab(p){tab=p;document.querySelectorAll('.tabs button').forEach(b=>b.
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.p)));
 
 function route(){
-  const h=(location.hash||'').slice(1);view=['draw','cards','deck'].includes(h)?h:'power';
+  const h=(location.hash||'').slice(1);view=['draw','cards','deck','croc'].includes(h)?h:'power';
   document.querySelectorAll('nav.tools a').forEach(a=>{if(a.dataset.view===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  for(const v of ['power','draw','cards','deck'])$('v-'+v).classList.toggle('on',view===v);
+  for(const v of ['power','draw','cards','deck','croc'])$('v-'+v).classList.toggle('on',view===v);
   document.querySelectorAll('[data-for]').forEach(x=>x.hidden=x.dataset.for!==view);
   save();
 }
 window.addEventListener('hashchange',route);
-setTab('how');route();render();
+setTab('how');route();render();openers();
 }
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
-<script>try{renderMathInElement(document.querySelector('.why'),{delimiters:[{left:'$$',right:'$$',display:true}],throwOnError:false})}catch(e){}</script>
 </body>
 </html>
