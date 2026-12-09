@@ -113,14 +113,14 @@ nav.tools a[aria-current=page]{color:var(--ink);border-color:var(--keep)}
       <div class="f"><label>Seat <button type="button" class="q" aria-label="About seat" data-h="h-seat">?</button></label>
         <div class="seg" data-k="seat"><button type="button" data-v="0">Going first</button><button type="button" data-v="1">Going second</button></div>
         <p class="hint" id="h-seat">Going second you channel 3 runes on your first turn instead of 2, so you are one rune ahead until both boards hit 12.</p></div>
-      <div class="f"><label for="pt">Your turn you play it <output id="o-pt"></output></label><input type="range" id="pt" min="1" max="6" step="1"></div>
+      <div class="f"><label for="pt">Your turn you play it <output id="o-pt"></output></label><input type="range" id="pt" min="1" max="12" step="1"></div>
       <div class="f"><label for="pe">Energy cost</label><input type="number" id="pe" min="0" max="12" step="1"></div>
       <div class="f"><label for="pp">Power cost <output id="o-pp"></output> <button type="button" class="q" aria-label="About Power" data-h="h-pp">?</button></label><input type="range" id="pp" min="0" max="4" step="1">
         <p class="hint" id="h-pp">Each Power recycles one rune. You exhaust it for Energy first, so it costs nothing this turn; you start next turn one rune short.</p></div>
       <div class="f"><label for="pd">Runes already recycled (D) <button type="button" class="q" aria-label="About D" data-h="h-pd">?</button></label><input type="number" id="pd" min="0" max="3" step="1">
         <p class="hint" id="h-pd">Runes you recycled earlier that aren't back yet. Each extra Power costs more than the last, so these push the price up.</p></div>
-      <div class="f"><label for="px">Game ends on your turn (X) <output id="o-px"></output> <button type="button" class="q" aria-label="About X" data-h="h-px">?</button></label><input type="range" id="px" min="6" max="9" step="1">
-        <p class="hint" id="h-px">A recycled rune postpones Energy rather than destroying it. Power only costs the turns the game doesn't last long enough to give back. 6 is a domination pace: the earliest anyone can win.</p></div>
+      <div class="f"><label for="px">Game ends on your turn (X) <output id="o-px"></output> <button type="button" class="q" aria-label="About X" data-h="h-px">?</button></label><input type="range" id="px" min="6" max="12" step="1">
+        <p class="hint" id="h-px">A recycled rune postpones Energy rather than destroying it. Power only costs the turns the game doesn't last long enough to give back. 6 is a domination pace: the earliest anyone can win. Prices were simulated for 6 to 9; for 10 to 12 the page shows the turn-9 price as an upper bound.</p></div>
       <div class="f"><label>Prices for <button type="button" class="q" aria-label="About domain pair" data-h="h-pair">?</button></label>
         <div class="seg" data-k="ap"><button type="button" data-v="0">All pairs</button><button type="button" data-v="1">My pair</button></div>
         <div class="pair" style="margin-top:6px"><select data-k="da" aria-label="First domain"></select><select data-k="db" aria-label="Second domain"></select></div>
@@ -214,10 +214,10 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
   <div class="grid">
     <form class="inputs" id="fd" onsubmit="return false">
       <div class="f"><label for="dn">Main deck size</label><input type="number" id="dn" min="20" max="60" step="1"></div>
-      <div class="f"><label for="dk">Copies of the card <output id="o-dk"></output> <button type="button" class="q" aria-label="About copies" data-h="h-dk">?</button></label><input type="range" id="dk" min="1" max="12" step="1">
-        <p class="hint" id="h-dk">Count every card that does the job if you want the odds of "any 2-drop" or "any removal", not just one name.</p></div>
+      <div class="f"><label for="dk">Copies of the card <output id="o-dk"></output> <button type="button" class="q" aria-label="About copies" data-h="h-dk">?</button></label><input type="range" id="dk" min="1" max="3" step="1">
+        <p class="hint" id="h-dk">A deck can run at most 3 copies of a card.</p></div>
       <div class="f"><label for="dq">Copies you need in hand <output id="o-dq"></output></label><input type="range" id="dq" min="1" max="3" step="1"></div>
-      <div class="f"><label for="dt">Turn to show working for <output id="o-dt"></output></label><input type="range" id="dt" min="1" max="8" step="1"></div>
+      <div class="f"><label for="dt">Turn to show working for <output id="o-dt"></output></label><input type="range" id="dt" min="1" max="12" step="1"></div>
       <label class="chk"><input type="checkbox" id="dm"> <span>Mulligan up to 2 other cards to find it <button type="button" class="q" aria-label="About mulligan" data-h="h-dm">?</button><span class="hint" id="h-dm">You set aside only cards that are not copies, and only while you are short. They go to the bottom of the deck, so you will not redraw them.</span></span></label>
       <label class="chk"><input type="checkbox" id="dx"> <span>Second player draws an extra card (event test rule) <button type="button" class="q" aria-label="About test rule" data-h="h-dx">?</button><span class="hint" id="h-dx">One of the going-second perks Riot is testing at events. Leave it off for the standard Core Rules.</span></span></label>
       <div class="f" id="dseat-wrap" hidden><label>Seat</label><div class="seg" data-k="dseat"><button type="button" data-v="0">Going first</button><button type="button" data-v="1">Going second</button></div></div>
@@ -267,7 +267,7 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
     <h4><label for="kpaste">Paste your deck list</label></h4>
     <p class="sub" style="margin:0">Paste a full export with <code>Legend:</code>, <code>Champion:</code>, <code>MainDeck:</code>, <code>Battlefields:</code>, <code>Runes:</code> and <code>Sideboard:</code> sections, or just one card per line (<code>3 Card Name</code>, <code>3x Card Name</code>). The legend sets your domain pair and the runes set your split. The champion sits outside the 39; battlefields and sideboard are skipped. Or build the deck with the card finder further down.</p>
     <textarea id="kpaste" spellcheck="false" placeholder="Legend: Renekton, Butcher of the Sands&#10;3 Card Name&#10;2x Another Card"></textarea>
-    <div class="row"><button class="btn" type="button" id="kload" style="background:var(--keepbg)">Load list</button><span class="sub" id="kmsg" role="status"></span></div>
+    <div class="row"><button class="btn" type="button" id="kload" style="background:var(--keepbg)">Load list</button><button class="btn" type="button" id="kcopy">Copy deck list</button><button class="btn" type="button" id="kcopyr">Copy results table</button><span class="sub" id="kmsg" role="status"></span></div>
   </div>
   <div class="grid">
     <form class="inputs" onsubmit="return false">
@@ -277,7 +277,7 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
       <div class="f"><label for="kra">Rune split <output data-split></output></label><input type="range" id="kra" data-k="ra" min="0" max="12" step="1">
         <button type="button" class="btn" id="ksug" style="margin-top:8px;width:100%"></button></div>
       <div class="f"><label>Prices for</label><div class="seg" data-k="ap"><button type="button" data-v="0">All pairs</button><button type="button" data-v="1">My pair</button></div></div>
-      <div class="f"><label for="kpx">Game ends on your turn (X) <output data-x></output></label><input type="range" id="kpx" data-k="px" min="6" max="9" step="1"></div>
+      <div class="f"><label for="kpx">Game ends on your turn (X) <output data-x></output></label><input type="range" id="kpx" data-k="px" min="6" max="12" step="1"></div>
     </form>
     <div class="result">
       <div class="hero"><div><div class="big" id="k-big">–</div><div class="sub" id="k-bigsub">Energy per Power in your deck</div></div>
@@ -515,6 +515,7 @@ const pct=x=>(x*100).toFixed(1)+'%';
 
 // load state from ?query (works when self-hosted)
 try{const q=new URLSearchParams(location.search);for(const k in S){if(q.has(k)){const v=parseFloat(q.get(k));if(!isNaN(v))S[k]=v}}}catch(e){}
+S.dk=Math.min(3,Math.max(1,S.dk));S.pt=Math.min(12,Math.max(1,S.pt));S.dt=Math.min(12,Math.max(1,S.dt));
 
 function save(){
   try{const q=new URLSearchParams();for(const k in S)q.set(k,S[k]);history.replaceState(null,'','?'+q+'#'+view)}catch(e){}
@@ -563,6 +564,7 @@ function priceOf(P,s,t,D,X,pair){
     if(ok)return{pi:parts.reduce((a,x)=>a+x.v,0),parts,how:'mu'};
     const r=rule5(0,P,s,t,X,pair);return r?{pi:r.v,parts:[],how:'rule-missing'}:{pi:null,parts:[],how:'none-data'};
   }
+  if(X>9){const up=priceOf(P,s,t,D,9,pair);return{pi:up.pi,parts:[],how:'upper-x'}}
   const r=rule5(0,P,s,t,X,null);if(r)return{pi:r.v,parts:[],how:'rule-x'};
   const up=priceOf(P,s,t,D,6,pair);return{pi:up.pi,parts:up.parts,how:'upper'};
 }
@@ -585,7 +587,7 @@ function domain(s,t,p){
   $('pdA').textContent=A;$('pdB').textContent=B;
   $('dom-h').textContent=`Domain check: ${p} ${dn} rune${p===1?'':'s'}`;
   if(p===0){$('dom-say').textContent='No Power, so the rune split doesn\'t matter for this card.';$('dom-bars').innerHTML='';return}
-  const ps=[];for(let k=1;k<=8;k++)ps[k]=domP(k,s,K,p);
+  const ps=[];for(let k=1;k<=12;k++)ps[k]=domP(k,s,K,p);
   const sure=ps.findIndex((v,i)=>i&&v>0.99995);
   $('dom-say').textContent=K<p?`You only run ${K} ${dn} rune${K===1?'':'s'}, so you can never pay ${p} ${dn} Power.`
     :`${K} of your 12 runes are ${dn}. On turn ${t} you have at least ${p} of them on the board ${pct(ps[t])} of the time${sure>0?`, and every time from turn ${sure}`:''}. Runes come out of the rune deck in random order, so you can be short early even with a big split.`;
@@ -651,8 +653,8 @@ function power(){
   }
   const pr=priceOf(P,s,t,D,X,pair),r5=rule5(e,P,s,t,X,pair);
   const V=pr.pi==null?null:e+pr.pi;
-  $('p-big').textContent=V==null?'–':fmt(V);
-  $('p-pi').textContent=pr.pi==null?'–':(pr.how==='upper'?'≤ ':'')+fmt(pr.pi);
+  $('p-big').textContent=V==null?'–':(pr.how==='upper'||pr.how==='upper-x'?'≤ ':'')+fmt(V);
+  $('p-pi').textContent=pr.pi==null?'–':(pr.how==='upper'||pr.how==='upper-x'?'≤ ':'')+fmt(pr.pi);
   moment(s,t,D,X,pair);
   const src=pr.parts.some(x=>x.src!=='all pairs')?`${pair.name} prices`:'the average over all 15 pairs';
   let say;
@@ -661,13 +663,14 @@ function power(){
   else if(pr.how==='mu')say=`This ${e} Energy, ${P} Power card, played on your turn ${t} ${seatW}${D?` with ${D} rune${D>1?'s':''} already recycled`:''}, costs ${fmt(V)}. Its Power tax is ${fmt(pr.pi)} (${src}, game ends on your turn 6).${P>1?' Each extra Power costs more than the last.':''} You don't pay the tax this turn: it's the Energy you lose on later turns while those runes are missing.`;
   else if(pr.how==='rule-missing')say=`Too few simulated games reached this state, so this uses the rule of thumb (formula 5): ${fmt(pr.pi)} Energy for the Power.`;
   else if(pr.how==='rule-x')say=`With the game ending on your turn ${X}, the Power costs about ${fmt(pr.pi)} Energy (formula 5 with λ for X = ${X}). Marginal prices were only measured for X = 6, so runes already missing (D) aren't counted here.`;
+  else if(pr.how==='upper-x')say=`Game lengths were only simulated up to your turn 9. A longer game only makes Power cheaper (each extra turn roughly halves it), so the X = 9 price, ${fmt(pr.pi)}, is an upper bound for a game ending on your turn ${X}.`;
   else if(pr.how==='upper')say=`No λ was measured for turn ${t} with X = ${X}. A longer game only makes Power cheaper, so the X = 6 price, ${fmt(pr.pi)}, is an upper bound.`;
   else say='No data for this state.';
   $('p-say').textContent=say;
 
   // rune track
   const Ts=Tstar(s,D+P);let h='';
-  for(let k=1;k<=8;k++){
+  for(let k=1;k<=12;k++){
     const a=E(k,s,D),b=k>t?E(k,s,D+P):a,gone=k<=X?a-b:0,have=k<=X?b:a;let pips='';
     for(let i=0;i<12;i++){let cl='';if(i<have)cl='k';else if(i<have+gone)cl='l';if(k===t&&P&&i>=a-P&&i<a)cl='p';pips+=`<i class="pip ${cl}"></i>`}
     const tag=k===X?'<span class="tag b">game ends</span>':k>X?'<span class="t">over</span>':`<span class="t">${have} R</span>`;
@@ -704,13 +707,13 @@ function drawP(t,N,K,need,mull,extra){
 }
 function draw(){
   const N=S.dn,K=Math.min(S.dk,N),need=Math.min(S.dq,K),mull=!!S.dm,extra=S.dx&&S.dseat?1:0;
-  const ps=[];for(let t=1;t<=8;t++)ps[t]=drawP(t,N,K,need,mull,extra).P;
+  const ps=[];for(let t=1;t<=12;t++)ps[t]=drawP(t,N,K,need,mull,extra).P;
   const sel=S.dt,cur=drawP(sel,N,K,need,mull,extra);
   const name=need===1?'a copy':`${need} copies`;
   $('d-big').textContent=pct(cur.P);
   $('d-bigsub').textContent=`chance of ${name} in hand by turn ${sel}`;
   const t80=ps.findIndex((v,i)=>i&&v>=.8),t90=ps.findIndex((v,i)=>i&&v>=.9);
-  const when=(x,v)=>x>0?`${v} on turn ${x}`:`${v} after turn 8`;
+  const when=(x,v)=>x>0?`${v} on turn ${x}`:`${v} after turn 12`;
   $('d-say').textContent=`With ${K} cop${K>1?'ies':'y'} in ${N}, the odds pass ${when(t80,'80%')} and ${when(t90,'90%')}.`;
   $('d-bars').innerHTML=ps.slice(1).map((v,i)=>`<div class="bar${i+1===sel?' sel':''}" title="Turn ${i+1}: ${pct(v)}"><span class="t">Turn ${i+1}</span><div class="rail"><div class="fill" style="width:${(v*100).toFixed(2)}%"></div><div class="ref" style="left:80%" aria-hidden="true"></div></div><span class="v">${pct(v)}</span></div>`).join('');
   const seen=4+sel+extra;
@@ -719,12 +722,12 @@ function draw(){
   $('d-table').innerHTML=`<thead><tr><th>Copies in opening 4</th><th>P(this hand)</th><th>Mulligan</th><th>Fresh cards</th><th>P(find the rest)</th><th>Contribution</th></tr></thead><tbody>${cur.rows.map(r=>`<tr><td>${r.h}</td><td>${pct(r.ph)}</td><td>${r.h>=need?'keep':r.m}</td><td>${r.h>=need?'–':r.n}</td><td>${r.h>=need?'100%':pct(r.pr)}</td><td>${pct(r.c)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td></td><td></td><td></td><td></td><td><b>${pct(cur.P)}</b></td></tr></tbody>`;
   $('d-stepsend').textContent=`Each row multiplies P(this hand) by P(find the rest); the total adds the rows. The purple line on each bar marks 80%.`;
   // dynamic takeaways
-  const more=K<N?drawP(sel,N,K+1,need,mull,extra).P:cur.P;
+  const more=K<3&&K<N?drawP(sel,N,K+1,need,mull,extra).P:cur.P;
   const less=K>need?drawP(sel,N,K-1,need,mull,extra).P:0;
   const noM=drawP(sel,N,K,need,false,extra).P;
   $('d-take').innerHTML=`
-<li><b>One more copy</b> (${K+1}) raises turn-${sel} odds from ${pct(cur.P)} to ${pct(more)}, +${fmt((more-cur.P)*100,1)} points.</li>
-<li><b>One fewer copy</b> (${K-1}) drops them to ${pct(less)}, −${fmt((cur.P-less)*100,1)} points. Cuts cost more than adds gain when copies are few.</li>
+${K<3?`<li><b>One more copy</b> (${K+1}) raises turn-${sel} odds from ${pct(cur.P)} to ${pct(more)}, +${fmt((more-cur.P)*100,1)} points.</li>`:`<li><b>You're at the 3-copy maximum.</b> To see it more often, add cards that do the same job, or draw and search effects.</li>`}
+${K>1?`<li><b>One fewer copy</b> (${K-1}) drops them to ${pct(less)}, −${fmt((cur.P-less)*100,1)} points. Cuts cost more than adds gain when copies are few.</li>`:''}
 <li><b>The mulligan is worth ${fmt((drawP(sel,N,K,need,true,extra).P-noM)*100,1)} points</b> here: ${pct(noM)} without it.</li>
 <li><b>Deck size:</b> at ${N+5} cards the same copies give ${pct(drawP(sel,N+5,K,need,mull,extra).P)}. Every card over 39 dilutes your key cards.</li>`;
 }
@@ -756,7 +759,7 @@ function cards(){
     const e=+c.energy||0,p=+c.power||0,need=Math.max(e,p),K=pairK(c);let odds=null;
     if(K!==null&&need<=12){let t=1;while(E(t,s,0)<need)t++;odds=p?domP(t,s,K,p):1}
     const conv=converted(c,s);return{...c,converted:conv,tax:conv==null?null:+(conv-(+c.energy||0)).toFixed(2),inpair:K!==null,odds}});
-  $('c-basis').textContent=`${all.length} card${all.length===1?'':'s'}. Converted cost V = Energy cost + Power tax, with each card played on the first turn it can come down, ${s?'going second':'going first'}, no runes already recycled, game ending on your turn ${S.px}, ${curPair()?curPair().name+' prices on turn 2':'all pairs'}. "Right runes on curve" is the chance you have enough ${DOMS[S.da]} or ${DOMS[S.db]} runes of the card's domain that turn.`;
+  $('c-basis').textContent=`${all.length} card${all.length===1?'':'s'}. Converted cost V = Energy cost + Power tax, with each card played on the first turn it can come down, ${s?'going second':'going first'}, no runes already recycled, game ending on your turn ${S.px}${S.px>9?' (prices are the turn-9 upper bound)':''}, ${curPair()?curPair().name+' prices on turn 2':'all pairs'}. "Right runes on curve" is the chance you have enough ${DOMS[S.da]} or ${DOMS[S.db]} runes of the card's domain that turn.`;
   $('c-empty').hidden=all.length>0;$('c-wrap').hidden=all.length===0;
   if(!all.length){$('c-table').innerHTML='';return}
   const q=($('cq').value||'').toLowerCase();
@@ -929,6 +932,21 @@ $('kload').addEventListener('click',()=>{
   $('kmsg').textContent=`${tot} card${tot===1?'':'s'} in the box${tot>MAXC?`, ${tot-MAXC} over the limit`:''}.${legend>=0?` Legend: ${LEGENDS[legend].name}.`:''}${CHAMP?` Champion: ${CHAMP.name} (outside the ${MAXC}).`:''}${runeNote}${miss.length?` Not found: ${miss.join(', ')}.`:''}${over.length?` Capped at 3 copies: ${over.join(', ')}.`:''}`;
   render();
 });
+
+function deckText(){
+  const lines=[];const li=$('klg').value;
+  if(li!==''){lines.push('Legend:',`1 ${LEGENDS[+li].name}`,'')}
+  if(CHAMP){lines.push('Champion:',`1 ${CHAMP.name}`,'')}
+  lines.push('MainDeck:');for(const {c,w} of deckList().sort((a,b)=>a.c.name.localeCompare(b.c.name)))lines.push(`${w} ${c.name}`);
+  lines.push('','Runes:');if(S.ra)lines.push(`${S.ra} ${DOMS[S.da]} Rune`);if(12-S.ra)lines.push(`${12-S.ra} ${DOMS[S.db]} Rune`);
+  return lines.join('\n');
+}
+function tableText(id){const t=$(id);if(!t||!t.rows.length)return'';return [...t.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()).join('\t')).join('\n')}
+function copyOut(txt,label){const m=$('kmsg');if(!txt){m.textContent='Nothing to copy yet.';return}
+  const fallback=()=>{$('kpaste').value=txt;$('kpaste').focus();$('kpaste').select();m.textContent=`Couldn't reach the clipboard, so the ${label} is in the box above, selected: press Ctrl+C (Cmd+C on a Mac).`};
+  try{navigator.clipboard.writeText(txt).then(()=>m.textContent=`Copied the ${label}.`,fallback)}catch(e){fallback()}}
+$('kcopy').addEventListener('click',()=>copyOut(DECK.size?deckText():'','deck list'));
+$('kcopyr').addEventListener('click',()=>{const a=tableText('k-table');copyOut(a?a+'\n\n'+tableText('k-ftab'):'','results table')});
 
 /* ---------- UI ---------- */
 document.querySelectorAll('select[data-k]').forEach(el=>{el.innerHTML=DOMS.map((d,i)=>`<option value="${i}">${d}</option>`).join('');el.addEventListener('change',()=>{S[el.dataset.k]=+el.value;render()})});
