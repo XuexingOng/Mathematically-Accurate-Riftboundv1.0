@@ -265,7 +265,7 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
   <p class="sub" style="margin:0 0 16px">Paste your list or build it below. The page plays 2,000 quick games with your 39 cards and rune split to measure how often your turns use every rune, then prices each card's Power with that. Nothing is stored: refresh the page and the deck is gone.</p>
   <div class="pane" style="margin-bottom:22px">
     <h4><label for="kpaste">Paste your deck list</label></h4>
-    <p class="sub" style="margin:0">One card per line: <code>3 Card Name</code>, <code>3x Card Name</code> or just <code>Card Name</code>. A <code>Legend:</code> line sets your domain pair; rune, battlefield and sideboard lines are ignored. Or build the deck with the card finder further down.</p>
+    <p class="sub" style="margin:0">Paste a full export with <code>Legend:</code>, <code>Champion:</code>, <code>MainDeck:</code>, <code>Battlefields:</code>, <code>Runes:</code> and <code>Sideboard:</code> sections, or just one card per line (<code>3 Card Name</code>, <code>3x Card Name</code>). The legend sets your domain pair and the runes set your split. The champion sits outside the 39; battlefields and sideboard are skipped. Or build the deck with the card finder further down.</p>
     <textarea id="kpaste" spellcheck="false" placeholder="Legend: Renekton, Butcher of the Sands&#10;3 Card Name&#10;2x Another Card"></textarea>
     <div class="row"><button class="btn" type="button" id="kload" style="background:var(--keepbg)">Load list</button><span class="sub" id="kmsg" role="status"></span></div>
   </div>
@@ -455,7 +455,8 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
       <ul><li>Shuffle your cards and a 12-rune deck with your split. Draw 4, then 1 a turn. Channel 2 runes a turn, 3 on your first turn going second.</li>
       <li>Each turn, play the cards with the most total Energy your runes allow, Power paid with runes of the card's domain (two-domain and colourless cards: either). Ties go to less Power.</li>
       <li>Recycled runes go to the bottom of the rune deck. No mulligans, no card text, no champion.</li>
-      <li>Simpler than the main model: it doesn't charge μ when choosing a play, so it may play Power cards a little more eagerly.</li></ul>
+      <li>Simpler than the main model: it doesn't charge μ when choosing a play, so it may play Power cards a little more eagerly.</li>
+      <li>It plays every card on your own turn. Reactive decks that hold up counterspells and tricks for the opponent's turn will look different in real games.</li></ul>
     </div>
     <div class="panel" data-p="take">
       <ul>
@@ -896,29 +897,36 @@ $('kclear').addEventListener('click',()=>{DECK.clear();deck()});
 $('ksug').addEventListener('click',()=>{S.ra=+$('ksug').dataset.v;render()});
 $('klg').innerHTML='<option value="">Choose a legend, or set domains below</option>'+LEGENDS.map((l,i)=>`<option value="${i}">${esc(l.name)} (${esc(l.domain)})</option>`).join('');
 $('klg').addEventListener('change',e=>{const l=LEGENDS[+e.target.value];if(!l)return;const ds=l.domain.split('/').map(x=>DOMS.indexOf(x.trim()));if(ds[0]>=0)S.da=ds[0];if(ds[1]>=0)S.db=ds[1];render()});
+let CHAMP=null;
+function parseLine(line){let m=line.match(/^(\d+)\s*x?\s+(.+)$/i),k=1,name=line;
+  if(m){k=+m[1];name=m[2]}else if(m=line.match(/^(.+?)\s+x?(\d+)$/i)){k=+m[2];name=m[1]}
+  return{k,name:name.replace(/\s*\(.*?\)\s*$/,'').trim()}}
+function findLegend(name){const ln=norm(name);return LEGENDS.findIndex(l=>norm(l.name)===ln||norm(l.name).startsWith(ln)||norm(l.name.split(',').slice(1).join(','))===ln)}
 $('kload').addEventListener('click',()=>{
-  const miss=[],skip=/^(legend|champion|chosen champion|battlefields?|runes?|main deck|main|sideboard|deck)\b[: ]?/i;
-  let added=0,side=false;DECK.clear();$('klg').value='';
-  const counts=new Map();
-  for(let line of $('kpaste').value.split(/\r?\n/)){line=line.trim();if(!line||line.startsWith('#')||line.startsWith('//'))continue;
-    if(/^sideboard/i.test(line)){side=true;continue}if(side)continue;
-    const lm=line.match(/^legend\s*:?\s*(.+)$/i);
-    if(lm){const ln=norm(lm[1].replace(/^\d+\s*x?\s*/i,''));const li=LEGENDS.findIndex(l=>norm(l.name)===ln||norm(l.name).startsWith(ln)||norm(l.name.split(',').slice(1).join(','))===ln);
-      if(li>=0){$('klg').value=li;const ds=LEGENDS[li].domain.split('/').map(x=>DOMS.indexOf(x.trim()));if(ds[0]>=0)S.da=ds[0];if(ds[1]>=0)S.db=ds[1]}continue}
-    if(skip.test(line)&&!/^\d/.test(line))continue;
-    let m=line.match(/^(\d+)\s*x?\s+(.+)$/i),k=1,name=line;
-    if(m){k=+m[1];name=m[2]}else if(m=line.match(/^(.+?)\s+x?(\d+)$/i)){k=+m[2];name=m[1]}
-    name=name.replace(/\s*\(.*?\)\s*$/,'').trim();
+  const miss=[],counts=new Map(),runes=new Map();let sec='main',legend=-1;CHAMP=null;DECK.clear();
+  const SECS={legend:'legend',legends:'legend',champion:'champion','chosen champion':'champion',maindeck:'main','main deck':'main',main:'main',deck:'main',battlefield:'bf',battlefields:'bf',rune:'runes',runes:'runes',sideboard:'side',side:'side'};
+  for(let raw of $('kpaste').value.split(/\r?\n/)){let line=raw.trim();if(!line||line.startsWith('#')||line.startsWith('//'))continue;
+    const h=line.match(/^([a-z ]+?)\s*:\s*(.*)$/i);
+    let inline=false;
+    if(h&&SECS[h[1].toLowerCase()]){sec=SECS[h[1].toLowerCase()];line=h[2].trim();if(!line)continue;inline=true}
+    const {k,name}=parseLine(line);const here=sec;if(inline)sec='main'; // 'Legend: X' on one line: cards after it are the main deck
+    if(here==='legend'){const li=findLegend(name);if(li>=0)legend=li;else miss.push(name+' (legend)');continue}
+    if(here==='champion'){CHAMP=NORM.get(norm(name))||NORM.get('~'+norm(name))||{name};continue}
+    if(here==='runes'){const d=DOMS.findIndex(D=>norm(name).startsWith(norm(D)));if(d>=0)runes.set(d,(runes.get(d)||0)+k);continue}
+    if(here==='bf'||here==='side')continue;
     const c=NORM.get(norm(name))||NORM.get('~'+norm(name));
     if(!c){const any=POOL.find(x=>norm(x.name)===norm(name));miss.push(any?.banned?name+' (banned)':name);continue}
-    counts.set(c.name,(counts.get(c.name)||0)+k);added+=k}
-  // set the pair from the deck's two biggest domains if no legend chosen
-  if(!$('klg').value){const tally=new Map();for(const [nm,k] of counts)for(const d of cardDoms(BYNAME.get(nm))){if(d!=='colorless')tally.set(d,(tally.get(d)||0)+k)}
+    counts.set(c.name,(counts.get(c.name)||0)+k)}
+  $('klg').value=legend>=0?legend:'';
+  if(legend>=0){const ds=LEGENDS[legend].domain.split('/').map(x=>DOMS.indexOf(x.trim()));if(ds[0]>=0)S.da=ds[0];if(ds[1]>=0)S.db=ds[1]}
+  else{const tally=new Map();for(const [nm,k] of counts)for(const d of cardDoms(BYNAME.get(nm))){if(d!=='colorless')tally.set(d,(tally.get(d)||0)+k)}
     const top=[...tally].sort((a,b)=>b[1]-a[1]).map(x=>DOMS.findIndex(D=>D.toLowerCase()===x[0])).filter(i=>i>=0);if(top[0]!=null){S.da=top[0];S.db=top[1]??top[0]}}
+  let runeNote='';
+  if(runes.size){const ra=runes.get(S.da)||0,rb=runes.get(S.db)||0;if(ra+rb===12){S.ra=ra;runeNote=` Runes: ${DOMS[S.da]} ${ra} · ${DOMS[S.db]} ${rb}.`}else runeNote=` Runes listed don't add up to 12 in ${DOMS[S.da]} / ${DOMS[S.db]}, so the split wasn't changed.`}
   for(const [nm,k] of counts)DECK.set(nm,Math.min(MAXCOPY,k));
   const over=[...counts].filter(([,k])=>k>MAXCOPY).map(([nm])=>nm);
   const tot=[...DECK.values()].reduce((a,b)=>a+b,0);
-  $('kmsg').textContent=`${tot} card${tot===1?'':'s'} in the box${tot>MAXC?`, ${tot-MAXC} over the limit`:''}.${$('klg').value?` Legend: ${LEGENDS[+$('klg').value].name}.`:''}${miss.length?` Not found: ${miss.join(', ')}.`:''}${over.length?` Capped at 3 copies: ${over.join(', ')}.`:''}`;
+  $('kmsg').textContent=`${tot} card${tot===1?'':'s'} in the box${tot>MAXC?`, ${tot-MAXC} over the limit`:''}.${legend>=0?` Legend: ${LEGENDS[legend].name}.`:''}${CHAMP?` Champion: ${CHAMP.name} (outside the ${MAXC}).`:''}${runeNote}${miss.length?` Not found: ${miss.join(', ')}.`:''}${over.length?` Capped at 3 copies: ${over.join(', ')}.`:''}`;
   render();
 });
 
