@@ -263,6 +263,12 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
 <section class="tool band dk" id="v-deck" aria-labelledby="h-deck"><div class="wrap">
   <h2 id="h-deck" style="font-size:34px;margin-bottom:10px">Deck calculator</h2>
   <p class="sub" style="margin:0 0 16px">Paste your list or build it below. The page plays 2,000 quick games with your 39 cards and rune split to measure how often your turns use every rune, then prices each card's Power with that. Nothing is stored: refresh the page and the deck is gone.</p>
+  <div class="pane" style="margin-bottom:22px">
+    <h4><label for="kpaste">Paste your deck list</label></h4>
+    <p class="sub" style="margin:0">One card per line: <code>3 Card Name</code>, <code>3x Card Name</code> or just <code>Card Name</code>. A <code>Legend:</code> line sets your domain pair; rune, battlefield and sideboard lines are ignored. Or build the deck with the card finder further down.</p>
+    <textarea id="kpaste" spellcheck="false" placeholder="Legend: Renekton, Butcher of the Sands&#10;3 Card Name&#10;2x Another Card"></textarea>
+    <div class="row"><button class="btn" type="button" id="kload" style="background:var(--keepbg)">Load list</button><span class="sub" id="kmsg" role="status"></span></div>
+  </div>
   <div class="grid">
     <form class="inputs" onsubmit="return false">
       <div class="f"><label for="klg">Legend</label><select id="klg"></select></div>
@@ -301,11 +307,6 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
       </div>
       <p class="sub" id="b-n" style="margin:0"></p>
       <div class="list" id="b-list"></div>
-      <details><summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Paste a deck list instead</summary>
-        <p class="sub" style="margin:6px 0">One card per line: <code>3 Card Name</code>, <code>3x Card Name</code> or just <code>Card Name</code>. Legend, rune and battlefield lines are ignored.</p>
-        <textarea id="kpaste" spellcheck="false" placeholder="3 Card Name&#10;2x Another Card"></textarea>
-        <div class="row" style="margin-top:8px"><button class="btn" type="button" id="kload">Load list</button><span class="sub" id="kmsg" role="status"></span></div>
-      </details>
     </div>
     <div class="pane">
       <div class="row" style="justify-content:space-between"><h4 id="d-count">Deck 0 / 39</h4><button class="btn" type="button" id="kclear">Empty box</button></div>
