@@ -390,22 +390,20 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
   <h3>The Energy Race</h3>
   <p class="sub" style="margin:-4px 0 10px;font-style:italic;font-size:17px;color:var(--ink)">Renekton against your opponent, and against every other ramp legend.</p>
   <p class="note">Pick when and how often you use the legend: tick turns, or start from a preset. Each use gives 2 Energy for units now and leaves you 2 runes short until the board refills. This is the "every rune used" view from my thesis: no simulation, just runes. Rage Fueled's attack deals 2 to every enemy unit there only if you control 4 or fewer runes when he attacks.</p>
-  <div class="two">
-    <form class="inputs" onsubmit="return false">
-      <div class="f"><label>Seat</label><div class="seg" data-k="seat"><button type="button" data-v="0">Going first</button><button type="button" data-v="1">Going second</button></div></div>
-      <div class="f"><label for="lr-x">Game ends on your turn (X) <output data-x></output></label><input type="range" id="lr-x" data-k="px" min="4" max="12" step="1"></div>
-      <div class="f"><label>Use the legend on</label><div class="tog" id="cu-tog" style="margin-top:6px"></div></div>
-      <div class="f"><label>Presets</label><div class="row" style="margin-top:6px;flex-wrap:wrap"><button class="btn" type="button" data-cu="0">Never</button><button class="btn" type="button" data-cu="1">Once, turn 1</button><button class="btn" type="button" data-cu="2">Once, turn 2</button><button class="btn" type="button" data-cu="3">Turns 1 and 2</button><button class="btn" type="button" data-cu="2730">Every other turn from 2</button><button class="btn" type="button" data-cu="4094">Every turn from 2</button><button class="btn" type="button" data-cu="4095">Every turn</button></div></div>
-    </form>
-    <div class="result">
-      <div class="kstats" id="lr-stats"></div>
-      <p class="sub" id="cu-say" style="margin:0;color:var(--ink)"></p>
-    </div>
-  </div>
+  <style>.er-bar{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:start;gap:14px 22px}.er-bar .wide{grid-column:1/-1}.er-bar .tog{margin:6px 0 0}.er-bar .tog button{min-width:52px}.er-pre{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.er-pre .btn[aria-pressed=true]{background:var(--keepbg);border-color:var(--keep)}
+.lgd summary{cursor:pointer;list-style:none;white-space:nowrap}.lgd summary::-webkit-details-marker{display:none}.lgd summary::after{content:" \25BE";color:var(--mute);font-size:12px}.lgd[open] summary::after{content:" \25B4"}.lgd p{margin:6px 0 2px;max-width:280px;white-space:normal;font-size:13px;font-weight:400;color:var(--mute);line-height:1.4}</style>
+  <form class="inputs er-bar" onsubmit="return false">
+    <div class="f"><label>Seat</label><div class="seg" data-k="seat"><button type="button" data-v="0">Going first</button><button type="button" data-v="1">Going second</button></div></div>
+    <div class="f"><label for="lr-x">Game ends on your turn (X) <output data-x></output></label><input type="range" id="lr-x" data-k="px" min="4" max="12" step="1"></div>
+    <div class="f wide"><label>Presets</label><div class="er-pre"><button class="btn" type="button" data-cu="0">Never</button><button class="btn" type="button" data-cu="1">Once, turn 1</button><button class="btn" type="button" data-cu="2">Once, turn 2</button><button class="btn" type="button" data-cu="3">Turns 1 and 2</button><button class="btn" type="button" data-cu="2730">Every other turn from 2</button><button class="btn" type="button" data-cu="4094">Every turn from 2</button><button class="btn" type="button" data-cu="4095">Every turn</button></div></div>
+    <div class="f wide"><label>Or tick the turns you use the legend</label><div class="tog" id="cu-tog"></div></div>
+  </form>
+  <div class="kstats" id="lr-stats" style="margin-top:14px"></div>
+  <p class="sub" id="cu-say" style="margin:10px 0 0;color:var(--ink);max-width:90ch"></p>
   <h4 style="font:700 21px/1.1 'Barlow Condensed',sans-serif;margin:26px 0 8px">Against your opponent</h4>
   <div class="scroll"><table class="hy" id="cu-t"></table></div>
   <h4 style="font:700 21px/1.1 'Barlow Condensed',sans-serif;margin:26px 0 8px">Against the other ramp legends</h4>
-  <p class="note">Everyone starts from the same runes, <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>R</mi><mi>t</mi></msub><mo>=</mo><mi>min</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>12</mn><mo separator="true">,</mo><mtext> </mtext><mn>2</mn><mi>t</mi><mo>+</mo><mi>s</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">R_t = \min(12,\ 2t + s)</annotation></semantics></math></span>, and each legend adds or takes away from that. <b>Kai'Sa is the bare minimum</b>: her legend makes Power, not Energy, so she never ramps. Renekton follows the turns you ticked above. A <b>*</b> marks a condition the legend has to meet every time, so read that row as its best case.</p>
+  <p class="note">Everyone starts from the same runes, <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>R</mi><mi>t</mi></msub><mo>=</mo><mi>min</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>12</mn><mo separator="true">,</mo><mtext> </mtext><mn>2</mn><mi>t</mi><mo>+</mo><mi>s</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">R_t = \min(12,\ 2t + s)</annotation></semantics></math></span>, and each legend adds or takes away from that. <b>Kai'Sa is the bare minimum</b>: her legend makes Power, not Energy, so she never ramps. Renekton follows the turns you ticked above. Tap a legend's name for how it ramps and what it has to do each time; where there's a condition to meet, read that row as its best case.</p>
   <p class="sub" id="lr-say" style="margin:0 0 8px;color:var(--ink);max-width:80ch"></p>
   <p class="note sub" style="margin:0 0 8px">Energy on each of your turns. Small print under a number: Energy you can only spend on some things (units, showdowns, the opponent's turn), and free Power (P), which saves recycling a rune. Green or red: more or less Energy than Renekton that turn, counting Energy on the opponent's turn. Sorted fastest to slowest: most total Energy through your turn X, ties going to whoever got it earlier.</p>
   <div class="scroll"><table class="hy" id="lr-t"></table></div>
@@ -1099,17 +1097,17 @@ const RACE_NOTE={
  ren:'Renekton: pay 2 Power (2 runes recycled) for 2 Energy, units and unit abilities only. Follows the turns ticked above.',
  kai:"Kai'Sa: 1 free Power a turn, spells only. Never ramps: the baseline.",
  dar:'Darius: 1 Energy a turn once you\'ve played a card that turn (Legion). Basically always on, so +1 every turn.',
- dia:'Diana*: 1 Energy a turn, showdowns only.',
+ dia:'Diana: 1 Energy a turn, showdowns only.',
  ann:"Annie: readies 2 runes at the end of your turn, so 2 Energy on the opponent's turn for reactions. It floats and is gone by your draw, so it never adds to your own turn.",
- nas:'Nasus*: readies 2 runes when you play a unit, gear or ability costing 7 or more. Assumed from turn 3, every turn.',
- ekk:'Ekko*: 1 Energy to empower on odd turns; on even turns the next unit costs 2 Energy and 1 Power less. That unit dies at the end of the turn.',
- fio:'Fiora*: channel 1 rune exhausted when one of your units becomes Mighty (5+ Might). Assumed once a turn from turn 2, so each extra rune shows up the turn after.',
- vol:'Volibear*: channel 1 rune exhausted when you play a Mighty unit (5+ Might). Earliest turn 2; assumed every turn after, same as Fiora.',
- jhi:'Jhin*: spells you spent 4 or more on are banished; the fourth channels 4 runes (ready, usable that turn) and draws 1. Assumed 1 spell on turn 2, 1 on turn 3, 2 on turn 4, so the runes come on turn 4 either seat. Counted once.',
- mor:'Mordekaiser*: banish a unit or gear from your trash for 1 free Power, units or gear only.',
- orn:'Ornn*: 1 free Power a turn, gear only.',
- pyk:'Pyke*: pay 1 Energy and return a friendly unit at a battlefield to hand for a Gold, which arrives exhausted, so its Power is usable next turn. Assumed every turn from turn 2 (you need a unit at a battlefield).',
- siv:'Sivir*: recycling a rune makes a Gold, then she stays exhausted until an enemy unit dies. Assumed: one Gold from paying Power on turn 1, then 2 Gold every 2 turns from turn 3. Each Gold is 1 Power, usable the turn after.'};
+ nas:'Nasus: readies 2 runes when you play a unit, gear or ability costing 7 or more. Assumed from turn 3, every turn.',
+ ekk:'Ekko: 1 Energy to empower on odd turns; on even turns the next unit costs 2 Energy and 1 Power less. That unit dies at the end of the turn.',
+ fio:'Fiora: channel 1 rune exhausted when one of your units becomes Mighty (5+ Might). Assumed once a turn from turn 2, so each extra rune shows up the turn after.',
+ vol:'Volibear: channel 1 rune exhausted when you play a Mighty unit (5+ Might). Earliest turn 2; assumed every turn after, same as Fiora.',
+ jhi:'Jhin: spells you spent 4 or more on are banished; the fourth channels 4 runes (ready, usable that turn) and draws 1. Assumed 1 spell on turn 2, 1 on turn 3, 2 on turn 4, so the runes come on turn 4 either seat. Counted once.',
+ mor:'Mordekaiser: banish a unit or gear from your trash for 1 free Power, units or gear only.',
+ orn:'Ornn: 1 free Power a turn, gear only.',
+ pyk:'Pyke: pay 1 Energy and return a friendly unit at a battlefield to hand for a Gold, which arrives exhausted, so its Power is usable next turn. Assumed every turn from turn 2 (you need a unit at a battlefield).',
+ siv:'Sivir: recycling a rune makes a Gold, then she stays exhausted until an enemy unit dies. Assumed: one Gold from paying Power on turn 1, then 2 Gold every 2 turns from turn 3. Each Gold is 1 Power, usable the turn after.'};
 function raceRow(id,s,X,cu){
   const out=[];let D=0;
   for(let k=1;k<=X;k++){const base=Math.min(12,2*k+s);let e=base,r=0,rl='',p=0,pl='',off=0,run=base;
@@ -1133,6 +1131,7 @@ function raceRow(id,s,X,cu){
 function raceSum(rows,s,X){let tot=0,bt=0,pw=0,pv=0,off=0;
   for(const c of rows){const all=c.e+c.off;tot+=all;bt+=all*(X-c.k+1)/X;off+=c.off;if(c.p){pw+=c.p;const pr=priceOf(c.p,s,c.k,0,X,null);pv+=pr.pi||0}}
   return{tot,bt,pw,pv,off,val:tot+pv}}
+const lgd=(l,label)=>`<details class="lgd"><summary>${label}</summary><p>${esc(RACE_NOTE[l.id].replace(/^[^:]+:\s*/,''))}</p></details>`;
 const capT=rows=>{const c=rows.find(c=>c.run>=12);return c?c.k:null};
 function race(){
   const s=S.seat,X=S.px,seatW=s?'going second':'going first';
@@ -1141,16 +1140,16 @@ function race(){
   const ord=[...L].sort((a,b)=>b.sum.tot-a.sum.tot||b.sum.bt-a.sum.bt||(capT(a.rows)||99)-(capT(b.rows)||99));
   const cell=(c,k,rk)=>{const d=rk?c.e+c.off-(rk.e+rk.off):0;let sm=[];if(c.r)sm.push(`${c.r} ${c.rl}`);if(c.off)sm.push(`+${c.off} their turn`);if(c.p)sm.push(`+${c.p}P ${c.pl}`);
     return `<td${rk&&d<0?' class="bad"':rk&&d>0?' class="good"':''}>${c.e}${sm.length?`<div class="sub" style="font-size:11px;font-weight:400;color:var(--mute);white-space:nowrap">${sm.join('<br>')}</div>`:''}</td>`};
-  $('lr-t').innerHTML=`<thead><tr><th>Legend</th>${ren.rows.map(c=>`<th>T${c.k}</th>`).join('')}</tr></thead><tbody>${ord.map((l,i)=>`<tr${l.id==='ren'?' style="font-weight:700;background:var(--keepbg)"':''}><td style="white-space:nowrap">${i+1}. ${esc(l.name)}${l.star?'*':''}${l.tag?` <span class="sub">${l.tag}</span>`:''}</td>${l.rows.map((c,i)=>cell(c,i,l.id==='ren'?null:ren.rows[i])).join('')}</tr>`).join('')}</tbody>`;
+  $('lr-t').innerHTML=`<thead><tr><th>Legend</th>${ren.rows.map(c=>`<th>T${c.k}</th>`).join('')}</tr></thead><tbody>${ord.map((l,i)=>`<tr${l.id==='ren'?' style="font-weight:700;background:var(--keepbg)"':''}><td>${lgd(l,`${i+1}. ${esc(l.name)}${l.tag?` <span class="sub">${l.tag}</span>`:''}`)}</td>${l.rows.map((c,i)=>cell(c,i,l.id==='ren'?null:ren.rows[i])).join('')}</tr>`).join('')}</tbody>`;
   const firstPass=l=>{let a=0,b=0;for(let i=0;i<X;i++){a+=l.rows[i].e+l.rows[i].off;b+=ren.rows[i].e+ren.rows[i].off;if(a>b)return i+1}return null};
   $('lr-sum').innerHTML=`<thead><tr><th>Legend</th><th>Total Energy</th><th>vs Kai'Sa</th><th>vs Renekton</th><th>Board-time (turn-1 Energy)</th><th>Free Power</th><th>Power tax saved</th><th>Energy + saved</th><th>Ahead of Renekton on total from</th><th>Reaches 12 runes</th></tr></thead><tbody>${ord.map(l=>{const u=l.sum,dk=u.tot-kai.sum.tot,dr=u.val-ren.sum.val,fp=l.id==='ren'?null:firstPass(l);
-    return `<tr${l.id==='ren'?' style="font-weight:700;background:var(--keepbg)"':''}><td style="white-space:nowrap">${ord.indexOf(l)+1}. ${esc(l.name)}${l.star?'*':''}</td><td>${u.tot}${u.off?` <span class="sub">(${u.off} on their turn)</span>`:''}</td><td class="${dk>0?'good':dk<0?'bad':''}">${dk>0?'+':''}${dk}</td><td class="${l.id==='ren'?'':dr>0?'bad':dr<0?'good':''}">${l.id==='ren'?'–':(dr>0?'+':'')+fmt(dr,1)}</td><td>${fmt(u.bt,1)}</td><td>${u.pw||''}</td><td>${u.pv?fmt(u.pv,1):''}</td><td><b>${fmt(u.val,1)}</b></td><td>${l.id==='ren'?'–':fp?`T${fp}`:'never'}</td><td>${capT(l.rows)?`T${capT(l.rows)}`:`not by T${X}`}</td></tr>`}).join('')}</tbody>`;
+    return `<tr${l.id==='ren'?' style="font-weight:700;background:var(--keepbg)"':''}><td>${lgd(l,`${ord.indexOf(l)+1}. ${esc(l.name)}`)}</td><td>${u.tot}${u.off?` <span class="sub">(${u.off} on their turn)</span>`:''}</td><td class="${dk>0?'good':dk<0?'bad':''}">${dk>0?'+':''}${dk}</td><td class="${l.id==='ren'?'':dr>0?'bad':dr<0?'good':''}">${l.id==='ren'?'–':(dr>0?'+':'')+fmt(dr,1)}</td><td>${fmt(u.bt,1)}</td><td>${u.pw||''}</td><td>${u.pv?fmt(u.pv,1):''}</td><td><b>${fmt(u.val,1)}</b></td><td>${l.id==='ren'?'–':fp?`T${fp}`:'never'}</td><td>${capT(l.rows)?`T${capT(l.rows)}`:`not by T${X}`}</td></tr>`}).join('')}</tbody>`;
   const others=L.filter(l=>l.id!=='ren'),behind=others.filter(l=>l.sum.val>ren.sum.val),best=[...others].sort((a,b)=>b.sum.val-a.sum.val)[0];
   const r3=ren.rows.slice(0,Math.min(3,X)).reduce((a,c)=>a+c.e,0),k3=kai.rows.slice(0,Math.min(3,X)).reduce((a,c)=>a+c.e,0);
   $('lr-stats').innerHTML=[[`${CU_SUM.uses}`,`legend use${CU_SUM.uses===1?'':'s'} by turn ${X}`],[CU_SUM.cap?`T${CU_SUM.cap}`:'never',`Renekton reaches 12 runes (Kai'Sa: T6)`],[`${CU_SUM.gap>0?'+':''}${CU_SUM.gap}`,`Energy vs your opponent through turn ${X}`],[`${ren.sum.tot-kai.sum.tot>0?'+':''}${ren.sum.tot-kai.sum.tot}`,"Energy vs Kai'Sa, who never ramps"],[`${behind.length} of ${others.length}`,'other legends ahead of him by turn X']].map(([v,l])=>`<div class="kstat"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
   const kpass=firstPass(kai);
   $('lr-say').textContent=`Through your turn ${X}, Renekton has ${ren.sum.tot} Energy to Kai'Sa's ${kai.sum.tot}, and Kai'Sa's legend makes no Energy at all. ${r3>k3?`Over your first 3 turns he's ahead (${r3} to ${k3}); ${kpass?`by turn ${kpass} she's had more in total.`:`she doesn't pass him in total by turn ${X}.`}`:r3===k3?`They're level over the first 3 turns (${r3} each)${kpass?`, and she's ahead in total from turn ${kpass}`:''}.`:`He's behind her from the start (${r3} to ${k3} over 3 turns).`} ${CU_SUM.uses?`His is the only legend here that leaves runes missing: every other one adds runes or costs nothing, and his extra Energy only goes to units.`:`Without the legend he is Kai'Sa without the free Power.`}`;
-  $('lr-notes').innerHTML=RACE_LEG.map(l=>`<li>${esc(RACE_NOTE[l.id])}</li>`).join('')+`<li>Not modelled: cards drawn (Jhin's draw, Ekko's unit dying, Pyke's unit going back to hand), the extra card plays each legend needs to switch on, and Renekton's sweep. Gold is Power of any domain, not Energy.</li>`;
+  $('lr-notes').innerHTML=`<li>Not modelled: cards drawn (Jhin's draw, Ekko's unit dying, Pyke's unit going back to hand), the extra card plays each legend needs to switch on, and Renekton's sweep. Gold is Power of any domain, not Energy.</li>`;
 }
 let LAST=null;
 function deck(){
