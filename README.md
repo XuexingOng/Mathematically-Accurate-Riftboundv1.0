@@ -8,3 +8,5 @@ Features
   4. Croc Index (The Bad Math of Renekton)
      4a. Ramp and Energy Race
   5. Export list (WIP)
+  6. Multivariate Hypergeometric Distribution
+     6a. Markov chain dynamic programming for sequential card draw odds.
