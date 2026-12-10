@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mathematically Accurate Riftbound</title>
-<meta name="claude:search" content="A Riftbound trading card game calculator site with two tools: what paying Power really costs in Energy, and the exact odds of drawing a card by each turn. Each tool shows its live working with your numbers plugged in, plus tabs explaining the mechanic, the exact formula and edge cases, and practical takeaways. Dark, rune-themed layout with shareable links.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -49,7 +48,7 @@ nav.tools a[aria-current=page]{color:var(--ink);border-color:var(--keep)}
   </div>
   <nav class="tools" aria-label="Calculators">
     <a href="#power" data-view="power">What Power really costs</a>
-    <a href="#draw" data-view="draw">Draw odds by turn</a>
+    <a href="#engine" data-view="engine">Draw odds and engines</a>
     <a href="#deck" data-view="deck">Deck calculator</a>
     <a href="#cards" data-view="cards">Card list</a>
     <a href="#croc" data-view="croc">The Croc Index</a>
@@ -215,32 +214,7 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
 .hy th:first-child,.hy td:first-child{text-align:left}
 </style>
 
-<section class="tool band" id="v-draw" aria-labelledby="h-draw"><div class="wrap">
-  <h2 id="h-draw" style="font-size:34px;margin-bottom:18px">Draw odds by turn</h2>
-  <div class="grid">
-    <form class="inputs" id="fd" onsubmit="return false">
-      <div class="f"><label for="dn">Main deck size</label><input type="number" id="dn" min="20" max="60" step="1"></div>
-      <div class="f"><label for="dk">Copies of the card <output id="o-dk"></output> <button type="button" class="q" aria-label="About copies" data-h="h-dk">?</button></label><input type="range" id="dk" min="1" max="3" step="1">
-        <p class="hint" id="h-dk">A deck can run at most 3 copies of a card.</p></div>
-      <div class="f"><label for="dq">Copies you need in hand <output id="o-dq"></output></label><input type="range" id="dq" min="1" max="3" step="1"></div>
-      <div class="f"><label for="dt">Turn to show working for <output id="o-dt"></output></label><input type="range" id="dt" min="1" max="12" step="1"></div>
-      <label class="chk"><input type="checkbox" id="dm"> <span>Mulligan up to 2 other cards to find it <button type="button" class="q" aria-label="About mulligan" data-h="h-dm">?</button><span class="hint" id="h-dm">You set aside only cards that are not copies, and only while you are short. They go to the bottom of the deck, so you will not redraw them.</span></span></label>
-      <label class="chk"><input type="checkbox" id="dx"> <span>Second player draws an extra card (event test rule) <button type="button" class="q" aria-label="About test rule" data-h="h-dx">?</button><span class="hint" id="h-dx">One of the going-second perks Riot is testing at events. Leave it off for the standard Core Rules.</span></span></label>
-      <div class="f" id="dseat-wrap" hidden><label>Seat</label><div class="seg" data-k="dseat"><button type="button" data-v="0">Going first</button><button type="button" data-v="1">Going second</button></div></div>
-    </form>
 
-    <div class="result">
-      <div class="hero">
-        <div><div class="big" id="d-big"></div><div class="sub" id="d-bigsub"></div></div>
-      </div>
-      <p class="sub" id="d-say" style="margin:0;color:var(--ink)"></p>
-      <div class="bars" id="d-bars" role="img" aria-label="Chance of having the card by each turn"></div>
-      <div class="live" id="d-live"></div>
-      <details class="work"><summary>Show the full working</summary><div style="padding:0 18px 16px"><p class="sub" id="d-stepsintro"></p><div class="scroll"><table class="hy" id="d-table"></table></div><p class="sub" id="d-stepsend"></p></div></details>
-      <div class="share"><button class="btn" type="button" data-copy>Copy link to these numbers</button><span data-copied></span></div>
-    </div>
-  </div>
-</div></section>
 <style>
 .kstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .kstat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
@@ -319,6 +293,122 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
       <div id="d-warn"></div>
       <div class="list" id="d-list"></div>
     </div>
+  </div>
+</div></section>
+
+<style>
+.eng h3{font-size:22px;margin:26px 0 10px}
+.eng .scroll{overflow-x:auto}
+.eng table.hy td,.eng table.hy th{white-space:nowrap}
+.eng .roles select,.eng .roles input{min-height:36px;padding:4px 8px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--ink)}
+.eng .roles input{width:4.2em}
+.eng .roles td:nth-child(-n+3),.eng .roles th:nth-child(-n+3){text-align:left}.eng .roles input[type=checkbox]{width:20px;height:20px;accent-color:var(--keep)}
+.eng #es-table td:first-child{white-space:normal;min-width:11em}
+.eng tr.ra td:nth-child(2){border-left:3px solid var(--keep)}.eng tr.rb td:nth-child(2){border-left:3px solid var(--pow)}.eng tr.rd td:nth-child(2){border-left:3px solid var(--mute)}
+.eng td.plus{color:var(--keep);font-weight:700}
+.eng .bar .ref{background:var(--loss)}
+.eng .empty{background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:16px}
+.eng .hand{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px}
+.eng .hand label{display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:44px;font-size:15px}
+
+.gwants{display:grid;gap:8px}
+.gw{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"k r" "n r";gap:0 12px;align-items:center;background:var(--keepbg);border:1px solid var(--keep);border-radius:10px;padding:8px 8px 8px 14px}
+.gw .w{grid-area:k;font-size:13px;color:var(--mute)}.gw b{grid-area:n}.gw .btn{grid-area:r;min-height:40px}
+.gdraw input[type=number]{width:4.5em;min-height:36px;padding:4px 8px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--ink)}
+.gdraw input[type=checkbox]{width:20px;height:20px;accent-color:var(--keep)}
+.gdraw td:nth-child(2),.gdraw th:nth-child(2),.gdraw td:first-child,.gdraw th:first-child{text-align:left}
+.gfree{border:1px dashed var(--pow);border-radius:12px;padding:14px 16px;display:grid;gap:10px}
+.gfree #g-free{background:var(--pow);border-color:var(--pow);color:#fff}
+.gfree h4{margin:0;font:700 22px/1.1 "Barlow Condensed",sans-serif;color:var(--pow)}
+.gadd .btn:disabled{opacity:.4;cursor:default}
+.gadd{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:14px}
+.gtop{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.gtop .seg{min-width:280px;margin:0}
+.gprog{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 16px;padding:0}
+.gprog button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--mute);font-weight:600;cursor:pointer}
+.gprog button[aria-current=step]{background:var(--keepbg);color:var(--ink);border-color:var(--keep)}
+.gprog button:disabled{opacity:.4;cursor:default}
+.gcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,28px);display:grid;gap:14px;max-width:900px}
+.gcard h3{margin:0;font-size:28px}
+.gcard p{margin:0;max-width:66ch}
+.gcard textarea{width:100%;min-height:150px;padding:10px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.gcard select{width:100%;min-height:44px;padding:8px 10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.gopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.gopt{text-align:left;padding:14px 16px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;color:var(--ink)}
+.gopt b{display:block;font:700 20px/1.1 "Barlow Condensed",sans-serif;margin-bottom:4px}
+.gopt span{color:var(--mute);font-size:14px}
+.gopt[aria-pressed=true]{border-color:var(--keep);background:var(--keepbg)}
+.gopt[aria-pressed=true] span{color:var(--ink)}
+.gpick{display:grid;gap:2px;max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--bg)}
+.gpick label{display:flex;gap:10px;align-items:center;min-height:40px;padding:0 8px;border-radius:6px;cursor:pointer}
+.gpick label:hover{background:var(--panel)}
+.gpick input{width:20px;height:20px;accent-color:var(--keep);flex:none}
+.gpick .w{margin-left:auto}
+.gnav{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+.gnav .go{background:var(--keep);color:#06201d;border-color:var(--keep)}
+.gnav .go:disabled{opacity:.4;cursor:default}
+.gres{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.gres>div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.gres .big{font-size:clamp(44px,7vw,68px)}
+.gres .main{border-color:var(--keep)}
+.ten{display:flex;gap:4px;margin-top:8px}.ten i{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line)}.ten i.on{background:var(--keep);border-color:var(--keep)}
+.gnote{color:var(--mute);font-size:15px}
+.gok{color:var(--keep);font-weight:600}
+.gturns{display:flex;flex-wrap:wrap;gap:6px}.gturns button{min-width:48px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--mute);font-weight:700;cursor:pointer}
+.gturns button[aria-pressed=true]{background:var(--keepbg);color:var(--ink);border-color:var(--keep)}
+.eng .hand select{min-height:36px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:2px 8px}
+</style>
+<section class="tool band eng" id="v-engine" aria-labelledby="h-engine"><div class="wrap">
+  <h2 id="h-engine" style="font-size:34px;margin-bottom:10px">Draw odds and engines</h2>
+  <div class="gtop"><p class="sub" style="margin:0;max-width:60ch">New to the maths? The guided mode walks you through it one question at a time. The full calculator has every option.</p>
+    <div class="seg" data-k="eguide"><button type="button" data-v="1">Guided</button><button type="button" data-v="0">Full calculator</button></div></div>
+  <div id="g-wiz"><ol class="gprog" id="g-prog" aria-label="Steps"></ol><div class="gcard" id="g-body" aria-live="polite"></div></div>
+  <div id="e-full">
+  <p class="sub" style="margin:0 0 16px;max-width:74ch">Uses the deck in the Deck calculator. Mark your win con, check which cards draw and how many, and the page works out, turn by turn, how often you find it, what each draw card adds, and the best mulligan. Every number is exact: it follows every possible order of your 39 cards, no simulation.</p>
+  <div id="e-empty" class="empty" hidden><p style="margin:0 0 10px">There's no deck yet. Paste or build one in the <a href="#deck">Deck calculator</a>, then come back.</p><button class="btn" type="button" id="e-example">Load the Croc Index deck as an example</button></div>
+  <div id="e-main">
+  <div class="grid">
+    <form class="inputs" onsubmit="return false">
+      <div class="f"><label>Seat <button type="button" class="q" aria-label="About seat" data-h="h-eseat">?</button></label><div class="seg" data-k="eseat"><button type="button" data-v="0">Going first</button><button type="button" data-v="1">Going second</button></div>
+        <p class="hint" id="h-eseat">Going second you have 3 runes on your first turn, so odd-cost cards come down a turn earlier. Both seats draw on turn 1.</p></div>
+      <div class="f"><label for="emode">What you're looking for</label><select id="emode"><option value="0">Win con A</option><option value="1">A or B (either one)</option><option value="2">A and B (one of each)</option></select></div>
+      <div class="f"><label for="emull">Mulligan <button type="button" class="q" aria-label="About mulligan" data-h="h-emull">?</button></label><select id="emull"><option value="0">Keep any 4</option><option value="1">Hunt the win con</option><option value="2">Hunt draw cards</option><option value="3">Hunt both</option></select>
+        <p class="hint" id="h-emull">Hunting means: while your hand is missing what you hunt for, send up to 2 cards that are neither a win con nor a draw card to the bottom and draw that many. Bottomed cards can't come back in time to matter.</p></div>
+      <div class="f"><label for="eT">Up to your turn <output id="o-eT"></output></label><input type="range" id="eT" min="2" max="8" step="1"></div>
+      <div class="f"><label>Draw cards cast per turn <button type="button" class="q" aria-label="About casts per turn" data-h="h-espt">?</button></label><div class="seg" data-k="espt"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button></div>
+        <p class="hint" id="h-espt">Each turn, after your draw, you cast castable draw cards, biggest draw first. A card drawn this way can be cast the same turn if you have casts left. Energy for other plays isn't counted.</p></div>
+    </form>
+    <div class="result">
+      <div class="hero">
+        <div><div class="big" id="e-big">–</div><div class="sub" id="e-bigsub"></div></div>
+        <div><div class="big" style="font-size:clamp(36px,5vw,52px);color:var(--keep)" id="e-add">–</div><div class="sub">points added by casting your draw cards</div></div>
+      </div>
+      <p class="sub" id="e-say" style="margin:0;color:var(--ink)"></p>
+      <p class="sub" id="e-status" style="margin:0" aria-live="polite"></p>
+      <div><div class="legend" aria-hidden="true"><span><i class="pip k"></i>With draw cards cast</span><span><i style="display:inline-block;width:3px;height:14px;background:var(--loss)"></i>Draw cards never cast</span></div>
+      <div class="bars" id="e-bars" role="img" aria-label="Chance of finding the win con by each turn"></div></div>
+      <div class="live" id="e-live"></div>
+      <details class="work"><summary>Turn by turn, and what each draw card adds</summary><div style="padding:0 18px 16px"><div class="scroll"><table class="hy" id="e-table"></table></div><p class="sub" id="e-tnote"></p></div></details>
+      <div class="share"><button class="btn" type="button" data-copy>Copy link to these settings</button><span data-copied></span></div>
+    </div>
+  </div>
+
+  <h3>Odds of seeing each card</h3>
+  <p class="sub" style="margin:0 0 10px;max-width:74ch">Tick cards in the "See" column below, or use the buttons. Each row is the chance of having drawn at least one copy by that turn, with your draw cards cast and your seat and mulligan from above. "Hunt the win con" hunts the card in that row.</p>
+  <div class="row" style="margin-bottom:10px"><button class="btn" type="button" id="es-all">Select all</button><button class="btn" type="button" id="es-win">Select win cons</button><button class="btn" type="button" id="es-none">Clear</button><span class="sub" id="es-status" aria-live="polite"></span></div>
+  <div class="scroll"><table class="hy" id="es-table"></table></div>
+  <p class="sub" id="es-empty" style="margin:0">No cards ticked yet.</p>
+
+  <h3>Your cards and their roles</h3>
+  <p class="sub" style="margin:0 0 10px;max-width:74ch">Cards tagged "Card Draw" in the database start as draw cards, set to draw 1. The database doesn't record how many cards each one draws, so check the number. A card cast from a later turn because of Power, or that only draws under a condition, can be set by hand. The champion sits outside the 39 and isn't counted.</p>
+  <div class="scroll"><table class="hy roles" id="e-roles"></table></div>
+
+  <h3>From a kept hand</h3>
+  <p class="sub" style="margin:0 0 10px;max-width:74ch">Once you've kept, only the cards still in the deck matter. Pick what's in your hand. Win cons not marked as held are assumed to still be in the deck.</p>
+  <div class="hand" id="e-hand"></div>
+  <div class="scroll"><table class="hy" id="e-ctable"></table></div>
+  <p class="sub" id="e-cnote"></p>
+  </div>
   </div>
 </div></section>
 
@@ -609,28 +699,6 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
     </div>
   </div>
 
-  <div data-for="draw" hidden>
-    <div class="panel" data-p="how">
-      <p>In a 1v1 game both players draw 4, may mulligan up to 2 cards, and then draw 1 card every turn, including turn 1. Neither player skips a draw. So by the end of your draw on turn t you have seen <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>+</mo><mi>t</mi></mrow><annotation encoding="application/x-tex">4 + t</annotation></semantics></math></span> cards, plus up to 2 more if you mulliganed.</p>
-      <p>Mulliganed cards go to the bottom of your deck. That matters: they won't come back during a normal game, so a mulligan is a true extra look at fresh cards, not a reshuffle.</p>
-      <p>These odds are exact, not simulated. They come from counting every possible opening hand, so they are the same every time you load the page.</p>
-    </div>
-    <div class="panel" data-p="formula">
-      <h3>Hypergeometric draw</h3>
-      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>x</mi><mtext> copies in </mtext><mi>n</mi><mtext> cards</mtext><mo stretchy="false">)</mo><mo>=</mo><mfrac><mrow><mrow><mo fence="true">(</mo><mfrac linethickness="0px"><mi>K</mi><mi>x</mi></mfrac><mo fence="true">)</mo></mrow><mrow><mo fence="true">(</mo><mfrac linethickness="0px"><mrow><mi>N</mi><mo>−</mo><mi>K</mi></mrow><mrow><mi>n</mi><mo>−</mo><mi>x</mi></mrow></mfrac><mo fence="true">)</mo></mrow></mrow><mrow><mo fence="true">(</mo><mfrac linethickness="0px"><mi>N</mi><mi>n</mi></mfrac><mo fence="true">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">P(x \text{ copies in } n \text{ cards}) = \frac{\binom{K}{x}\binom{N-K}{n-x}}{\binom{N}{n}}</annotation></semantics></math></span></div><p>with N cards in the deck and K copies.</p>
-      <h3>With the mulligan</h3>
-      <p>Split on how many copies h are in the opening 4. If h is already enough, you keep. If not, you set aside <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mi>min</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>2</mn><mo separator="true">,</mo><mtext> </mtext><mn>4</mn><mo>−</mo><mi>h</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">m = \min(2,\ 4 - h)</annotation></semantics></math></span> non-copies and need the rest from <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>+</mo><mi>t</mi></mrow><annotation encoding="application/x-tex">m + t</annotation></semantics></math></span> fresh cards out of the <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>−</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">N - 4</annotation></semantics></math></span> left, which hold <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>K</mi><mo>−</mo><mi>h</mi></mrow><annotation encoding="application/x-tex">K - h</annotation></semantics></math></span> copies.</p>
-      <div class="tex"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>P</mi><mo>=</mo><munder><mo>∑</mo><mi>h</mi></munder><mi>P</mi><mo stretchy="false">(</mo><mi>h</mi><mtext> in </mtext><mn>4</mn><mo stretchy="false">)</mo><mo>⋅</mo><mi>P</mi><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><mo>≥</mo><mtext>need</mtext><mo>−</mo><mi>h</mi><mtext> in </mtext><mi>m</mi><mo>+</mo><mi>t</mi><mtext> from </mtext><mi>N</mi><mo>−</mo><mn>4</mn><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">P = \sum_h P(h \text{ in } 4)\cdot P\big(\ge \text{need} - h \text{ in } m + t \text{ from } N - 4\big)</annotation></semantics></math></span></div>
-      <h3>What is not modelled</h3>
-      <ul>
-        <li>Draw, search and Predict effects. Any of these only raise the odds.</li>
-        <li>Mulligan for curve. In a real game you also mulligan for a playable hand, which can cost you copies of this card.</li>
-        <li>Burning out (drawing from an empty deck) never happens in the turns shown.</li>
-      </ul>
-    </div>
-    <div class="panel" data-p="take"><ul id="d-take"></ul></div>
-  </div>
-
   <div data-for="deck" hidden>
     <div class="panel" data-p="how">
       <p>λ, the price of a late turn, belongs to the turn and seat. What your deck changes is f: how often your turns use every rune. A single recycled rune only costs you on turns that would have used all your runes, so a deck whose turns often leave a rune spare pays less Power tax than a typical one, and a deck that fills turns exactly pays more.</p>
@@ -711,6 +779,42 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
       </ul>
     </div>
   </div>
+  <div data-for="engine" hidden>
+    <div class="panel" data-p="how">
+      <p>Your deck is 39 cards drawn without putting any back, so every card you see changes the odds of the next one. That is the <b>hypergeometric distribution</b>. With several groups at once (win cons, each kind of draw card, everything else) it's the <b>multivariate hypergeometric</b>.</p>
+      <p>Draw cards make it a process over turns: whether you see more cards on turn 3 depends on what you drew on turns 1 and 2. The page treats each turn as a step in a <b>Markov chain</b>. It keeps every possible state (what's left in the deck, which draw cards are in hand, how many cards you've seen) with its exact probability, then draws, casts and repeats. Nothing is simulated.</p>
+      <p>"What each draw card adds" is an <b>ablation</b>: the same deck and mulligan with that card never cast, and the difference is what its draw text is worth. The baseline keeps the draw cards in the deck uncast, so the mulligan treats them the same way in both runs.</p>
+      <p>"Odds of seeing each card" runs the same calculation once per ticked card, with that card as the only target. A draw card you tick counts as a target in its own row, so it isn't cast there.</p>
+      <p>"From a kept hand" is a <b>conditional probability</b>: given the hand you kept, the odds of finding the rest by each turn.</p>
+    </div>
+    <div class="panel" data-p="formula">
+      <p class="sub">Symbols: N cards in the deck (39), W win-con copies, K draw-card copies, d cards a draw card draws, E its Energy cost, s = 0 going first and 1 going second, t your turn.</p>
+      <h3>1. Cards seen by turn t</h3><p>4 in the opening hand and 1 a turn, turn 1 included in both seats. A mulligan that bottoms 2 lets you see 2 more, and the 2 on the bottom are known misses.</p>
+      <div class="tex" data-tex="n_t = 4 + t \qquad n_t^{\text{mull}} = 6 + t"></div>
+      <h3>2. Drawing a card by turn t</h3><p>One minus the chance that all n cards come from the rest of the deck.</p>
+      <div class="tex" data-tex="P(t) = 1 - \frac{\binom{N-K}{n_t}}{\binom{N}{n_t}}"></div>
+      <h3>3. First turn a draw card can be cast</h3><p>You have 2t runes on turn t going first and 2t + 1 going second. Power isn't counted.</p>
+      <div class="tex" data-tex="\tau = \max\left(1,\ \left\lceil \frac{E-s}{2} \right\rceil\right)"></div>
+      <h3>4. What one cast adds</h3><p>From turn τ on: the chance you have the draw card, times the chance its d cards find the win con when you hadn't yet. The pool is 38 because the draw card in hand isn't a win con. This counts one cast; the page's exact numbers count every copy.</p>
+      <div class="tex" data-tex="\Delta P(t) \approx P_D(t)\left[\frac{\binom{N-1-W}{n_t-1}}{\binom{N-1}{n_t-1}} - \frac{\binom{N-1-W}{n_t-1+d}}{\binom{N-1}{n_t-1+d}}\right]"></div>
+      <h3>5. A or B, A and B</h3><p>Either one: treat them as one bigger group. One of each: inclusion–exclusion. The cards aren't independent, so P(A) × P(B) overstates "A and B".</p>
+      <div class="tex" data-tex="P(A \cup B) = 1 - \frac{\binom{N-a-b}{n}}{\binom{N}{n}} \qquad P(A \cap B) = 1 - \frac{\binom{N-a}{n} + \binom{N-b}{n} - \binom{N-a-b}{n}}{\binom{N}{n}}"></div>
+      <h3>6. From a kept hand</h3><p>R is what you can still draw: 35 after keeping 4, 33 after a mulligan. m is the cards you'll still see: one a turn, plus d for each draw card cast by then.</p>
+      <div class="tex" data-tex="P(\text{win con by } t \mid \text{hand}) = 1 - \frac{\binom{R-W}{m}}{\binom{R}{m}}"></div>
+      <h3>Limits</h3>
+      <ul><li>Draw cards are cast the turn they become castable, at most 1 or 2 a turn. Energy you'd rather spend on a unit, Power costs and conditional draws aren't modelled: set those cards' first turn or cards drawn by hand.</li>
+      <li>A card is either a win con or a draw card, not both.</li>
+      <li>The opponent, discard, card selection that isn't a draw, and searching the deck aren't modelled.</li></ul>
+    </div>
+    <div class="panel" data-p="take">
+      <ul>
+        <li><b>Mulligan for both.</b> You only ever bottom cards that are neither a win con nor a draw card, so hunting both gets the best odds for each at once. The real cost is the units and curve you send away, which this page doesn't price.</li>
+        <li><b>Cheap draw beats big draw early.</b> A 2-cost "draw 1" helps from turn 1. A 5-cost "draw 2" adds nothing until it can be cast, then jumps ahead.</li>
+        <li><b>Seat moves the threshold.</b> Going second, odd-cost draw cards come online a turn sooner.</li>
+        <li><b>Don't multiply odds.</b> For "A and B", P(A) × P(B) is too high, because each A you draw takes a slot a B could have filled.</li>
+      </ul>
+    </div>
+  </div>
 </div></section>
 
 <style>
@@ -737,8 +841,8 @@ const POOL=POOLRAW.c.map(r=>({name:r[0],type:r[1],domain:r[2],energy:+r[3]||0,po
 const LEGENDS=POOLRAW.l.map(r=>({name:r[0],domain:r[1],banned:!!r[2]})).filter(l=>!l.banned).sort((a,b)=>a.name.localeCompare(b.name));
 const CARDS=POOL.filter(c=>!c.banned);
 const DOMS=['Body','Calm','Chaos','Fury','Mind','Order'];
-const S={rke:5,rkp:1,ad:2,ar:3,ce:2,cf:4,oa:11,ct:2,cd:0,cu:4094,cr:4,cl:1,ca:0,seat:0,pt:2,pp:1,pe:4,pd:0,px:6,ap:0,da:3,db:0,ra:6,pdom:0,pair:1,dn:39,dk:3,dq:1,dt:2,dm:1,dx:0,dseat:0};
-const nums=['pt','pp','pe','pd','px','dn','dk','dq','dt'];
+const S={rke:5,rkp:1,ad:2,ar:3,ce:2,cf:4,oa:11,ct:2,cd:0,cu:4094,cr:4,cl:1,ca:0,seat:0,pt:2,pp:1,pe:4,pd:0,px:6,ap:0,da:3,db:0,ra:6,pdom:0,pair:1,dn:39,dk:3,dq:1,dt:2,dm:1,dx:0,dseat:0,eseat:0,emode:0,emull:3,eT:6,espt:1,eguide:1};
+const nums=['pt','pp','pe','pd','px','eT'];
 let view='power';
 const fmt=(x,d=2)=>(+x.toFixed(d)).toString();
 const pct=x=>(x*100).toFixed(1)+'%';
@@ -1298,7 +1402,7 @@ function reportText(){
 $('krep').addEventListener('click',()=>copyOut(reportText(),'report'));
 $('krepd').addEventListener('click',()=>{const txt=reportText();if(!txt){$('kmsg').textContent='Nothing to report yet.';return}
   let ok=false;try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/markdown'}));a.download='deck-report.md';document.body.appendChild(a);a.click();a.remove();ok=true}catch(e){}
-  copyOut(txt,'report');setTimeout(()=>{$('kmsg').textContent+=' A download was started too; if nothing downloaded (Claude\'s viewer blocks downloads), paste the copy instead.'},300)});
+  copyOut(txt,'report');setTimeout(()=>{$('kmsg').textContent+=' A download was started too; if nothing downloaded (some viewers block downloads), paste the copy instead.'},300)});
 $('kcopyr').addEventListener('click',()=>{const a=tableText('k-table');copyOut(a?a+'\n\n'+tableText('k-ftab'):'','results table')});
 
 /* ---------- The Croc Index ---------- */
@@ -1567,19 +1671,436 @@ function syncInputs(){
   $('cpair').checked=!!S.pair;
   const A=DOMS[S.da],B=DOMS[S.db];document.querySelectorAll('[data-split]').forEach(o=>o.textContent=`${A} ${S.ra} · ${B} ${12-S.ra}`);document.querySelectorAll('[data-x]').forEach(o=>o.textContent=S.px);document.querySelectorAll('[data-o]').forEach(o=>o.textContent=S[o.dataset.o]);
   for(const k of nums){const el=$(k);if(el)el.value=S[k];const o=$('o-'+k);if(o)o.textContent=S[k]}
-  $('dm').checked=!!S.dm;$('dx').checked=!!S.dx;$('dseat-wrap').hidden=!S.dx;
   document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.v===S[g.dataset.k]))));
 }
 function clamp(k,el){let v=parseFloat(el.value);if(isNaN(v))return false;const mn=+el.min,mx=+el.max;v=Math.min(mx,Math.max(mn,v));S[k]=v;return true}
-function render(){syncInputs();power();draw();cards();deck();croc();race();save()}
-for(const k of nums){const el=$(k);el.addEventListener('input',()=>{if(clamp(k,el)){power();draw();const o=$('o-'+k);if(o)o.textContent=S[k];save()}})}
-$('dm').addEventListener('change',e=>{S.dm=e.target.checked?1:0;render()});
-$('dx').addEventListener('change',e=>{S.dx=e.target.checked?1:0;render()});
+function render(){syncInputs();power();cards();deck();croc();race();engine();save()}
+for(const k of nums){const el=$(k);el.addEventListener('input',()=>{if(clamp(k,el)){power();if(k==='eT')engine();const o=$('o-'+k);if(o)o.textContent=S[k];save()}})}
 document.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[g.dataset.k]=+b.dataset.v;render()}));
 document.querySelectorAll('.q').forEach(b=>b.addEventListener('click',()=>{const h=$(b.dataset.h);const on=h.classList.toggle('on');b.setAttribute('aria-expanded',String(on))}));
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{const out=b.parentElement.querySelector('[data-copied]');const l=link();
   const done=()=>out.textContent='Copied.';
   try{navigator.clipboard.writeText(l).then(done,()=>out.textContent=l)}catch(e){out.textContent=l}}));
+
+/* ---------- Draw engines: exact multivariate-hypergeometric Markov chain ---------- */
+// cfg: {N, A, B, mode:'a'|'or'|'and', draws:[{k,d,t}], T, mull:'none'|'target'|'draw'|'both', spt, start}
+// start (conditional): {hd:[copies of each draw type in hand], a:0|1, b:0|1, mull:bool}
+function engSolve(cfg){
+  const {N,A,B,mode,draws,T,mull,spt}=cfg,m=draws.length,C=m+3,O=m+2;
+  const init=[A,B,...draws.map(x=>x.k)];init.push(N-init.reduce((s,x)=>s+x,0));
+  if(init[O]<0)return null;
+  const hit=(ra,rb)=>{const a=A-ra>0,b=B-rb>0;return mode==='a'?a:mode==='or'?(a||b):(a&&b)};
+  // state = [remA, remB, remD1..m, handD1..m, n]; Other remaining = N - n - bottomed - sum(rem) ... we keep remO explicitly
+  let dist=new Map();
+  const put=(M,s,p)=>{const k=s.join(',');const e=M.get(k);if(e)e.p+=p;else M.set(k,{s,p})};
+  const comb=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r};
+  function comps(counts,n){ // all splits of n cards over categories, exact probs
+    const out=[],tot=counts.reduce((a,b)=>a+b,0),den=comb(tot,n),cur=[];
+    (function rec(i,left,pr){if(i===counts.length-1){if(left<=counts[i]){cur[i]=left;out.push([cur.slice(),pr*comb(counts[i],left)/den])}return}
+      for(let h=0;h<=Math.min(counts[i],left);h++){cur[i]=h;rec(i+1,left-h,pr*comb(counts[i],h))}})(0,n,1);
+    return out}
+  // state layout: rem[0..C-1], hand[0..m-1], n
+  const mk=(rem,hand,n)=>[...rem,...hand,n];
+  if(cfg.start){
+    const st=cfg.start,hd=st.hd,seen=st.seen!=null?st.seen:4+(st.mull?2:0);
+    const rem=init.slice(),out=st.out||[];rem[0]-=st.a;rem[1]-=st.b;for(let j=0;j<m;j++)rem[2+j]-=hd[j]+(out[j]||0);
+    const known=st.a+st.b+hd.reduce((a,b)=>a+b,0)+out.reduce((a,b)=>a+b,0);rem[O]-=(seen-known); // other cards seen (incl. bottomed)
+    if(rem.some(x=>x<0))return null;
+    put(dist,mk(rem,hd.slice(),seen),1);
+  }else{
+    for(const [h,p] of comps(init,4)){
+      const rem=init.map((c,i)=>c-h[i]),hd=h.slice(2,2+m);
+      const hasT=hit(rem[0],rem[1]),hasD=hd.some(x=>x>0);
+      const trig={none:false,target:!hasT,draw:!hasD,both:!(hasT&&hasD)}[mull];
+      const b=trig?Math.min(2,h[O]):0;
+      if(!b){put(dist,mk(rem,hd,4),p);continue}
+      for(const [h2,p2] of comps(rem,b)){
+        const rem2=rem.map((c,i)=>c-h2[i]),hd2=hd.map((x,j)=>x+h2[2+j]);
+        put(dist,mk(rem2,hd2,4+b),p*p2)}
+    }
+  }
+  // numeric state encoding (mixed radix) for speed
+  const F=C+m+1,rad=[];for(let i=0;i<C;i++)rad.push(init[i]+1);for(let j=0;j<m;j++)rad.push(draws[j].k+1);rad.push(N+1);
+  const mul=[];{let x=1;for(let i=0;i<F;i++){mul.push(x);x*=rad[i]}}
+  const enc=s=>{let k=0;for(let i=0;i<F;i++)k+=s[i]*mul[i];return k};
+  const dec=(k,s)=>{for(let i=0;i<F;i++){s[i]=k%rad[i];k=(k-s[i])/rad[i]}return s};
+  const dseen=s=>{for(let j=0;j<m;j++)if(s[2+j]<init[2+j])return true;return m===0?false:false};
+  let absorbed=0; // mass where target is hit AND a draw card has been seen: nothing left to learn
+  const settle=(M)=>{const out=new Map(),s=new Array(F);for(const [k,p] of M){dec(k,s);if(hit(s[0],s[1])&&(m===0||dseen(s)))absorbed+=p;else out.set(k,(out.get(k)||0)+p)}return out};
+  let cur=new Map();for(const v of dist.values())cur.set(enc(v.s),(cur.get(enc(v.s))||0)+v.p);cur=settle(cur);
+  const tmp=new Array(F);
+  function drawK(M,k){
+    for(let r=0;r<k;r++){const n=new Map();
+      for(const [key,p] of M){dec(key,tmp);let R=0;for(let i=0;i<C;i++)R+=tmp[i];
+        if(!R){n.set(key,(n.get(key)||0)+p);continue}
+        for(let i=0;i<C;i++){const c=tmp[i];if(!c)continue;let nk=key-mul[i]+mul[F-1];if(i>=2&&i<O)nk+=mul[C+i-2];n.set(nk,(n.get(nk)||0)+p*c/R)}}
+      M=n}
+    return M}
+  const rows=[];
+  for(let t=1;t<=T;t++){
+    cur=drawK(cur,1+(cfg.bonus&&cfg.bonus.t===t?cfg.bonus.k:0));
+    // budget: casts left (default) or Energy left this turn (cfg.energy). Work items keyed state*64+budget.
+    const EN=cfg.energy,b0=EN?Math.max(0,Math.min(12,2*t+EN.s)-(EN.keep||0)):spt;
+    let work=new Map();for(const [k,p] of cur)work.set(k*64+b0,p);
+    const done=new Map();
+    while(work.size){
+      const nx=new Map();
+      for(const [kb,p] of work){const bud=kb%64,key=(kb-bud)/64;dec(key,tmp);let best=-1;
+        for(let j=0;j<m;j++){if(!tmp[C+j])continue;const dj=draws[j];
+          const can=EN?(dj.c<=bud&&dj.d>0):(bud>0&&dj.t<=t);
+          if(can&&(best<0||dj.d>draws[best].d||(dj.d===draws[best].d&&EN&&dj.c<draws[best].c)))best=j}
+        if(best<0){done.set(key,(done.get(key)||0)+p);continue}
+        const nb=bud-(EN?draws[best].c:1);
+        const sub=drawK(new Map([[key-mul[C+best],p]]),draws[best].d);
+        for(const [k2,p2] of sub){const z=k2*64+nb;nx.set(z,(nx.get(z)||0)+p2)}}
+      work=nx}
+    cur=settle(done);
+    let ph=absorbed,pd=absorbed;const s=new Array(F);
+    for(const [k,p] of cur){dec(k,s);if(hit(s[0],s[1]))ph+=p;if(dseen(s))pd+=p}
+    rows.push({t,hit:ph,draw:pd,states:cur.size});
+  }
+  return rows;
+}
+const engFirstTurn=(e,s)=>{let t=1;while(2*t+s<e)t++;return t};
+
+const EROLE=new Map(),EDRAWS=new Map(),ETURN=new Map(); // per-card overrides, memory only
+const eIsDraw=c=>/Card Draw/.test(c.tags||'');
+const eRole=c=>EROLE.has(c.name)?EROLE.get(c.name):(eIsDraw(c)?'d':'o');
+const eDraws=c=>EDRAWS.has(c.name)?EDRAWS.get(c.name):1;
+const ECOST=new Map();const eCost=c=>ECOST.has(c.name)?ECOST.get(c.name):c.energy;
+const eAuto=c=>engFirstTurn(eCost(c),S.eseat);
+const eTurn=c=>ETURN.has(c.name)?ETURN.get(c.name):eAuto(c);
+const eMode=()=>['a','or','and'][S.emode]||'a',eMull=()=>['none','target','draw','both'][S.emull]||'none';
+function eCfg(list,inert,focus){ // inert: true = no draw card cast; name = that card never cast; focus: only this card is the target
+  let N=0,A=0,B=0,dead=0;const g=new Map();
+  for(const {c,w} of list){N+=w;let r=eRole(c);if(focus!==undefined)r=c.name===focus?'a':r==='d'?'d':'o';
+    if(r==='a')A+=w;else if(r==='b')B+=w;
+    else if(r==='d'){if(inert===true||c.name===inert||eDraws(c)<=0){dead+=w;continue}
+      const d=eDraws(c),t=eTurn(c),k=d+'|'+t;const x=g.get(k)||{k:0,d,t,names:[]};x.k+=w;x.names.push(c.name);g.set(k,x)}}
+  const draws=[...g.values()].sort((a,b)=>a.t-b.t||a.d-b.d);if(dead)draws.push({k:dead,d:0,t:99,names:[]});
+  return {N,A,B,draws}}
+function eTarget(list){const nm=r=>list.filter(x=>eRole(x.c)===r).map(x=>x.c.name.split(',')[0]);
+  const a=nm('a'),b=nm('b'),j=x=>x.length>2?x.slice(0,2).join(', ')+` +${x.length-2}`:x.join(' or ');
+  return S.emode==0?j(a):S.emode==1?`${j(a)} or ${j(b)}`:`${j(a)} and ${j(b)}`}
+function eRoles(list){
+  const ord={a:0,b:1,d:2,o:3};const rows=list.slice().sort((x,y)=>ord[eRole(x.c)]-ord[eRole(y.c)]||x.c.energy-y.c.energy||x.c.name.localeCompare(y.c.name));
+  $('e-roles').innerHTML=`<thead><tr><th>See</th><th>Card</th><th>Role</th><th>Copies</th><th>Energy</th><th>Cards drawn</th><th>First turn cast</th></tr></thead><tbody>`+rows.map(({c,w})=>{const r=eRole(c),n=esc(c.name);
+    return `<tr class="r${r}"><td><input type="checkbox" data-es="${n}" aria-label="See odds for ${n}"${ESEL.has(c.name)?' checked':''}></td><td>${n}</td><td><select data-er="${n}" aria-label="Role of ${n}"><option value="o"${r==='o'?' selected':''}>Other</option><option value="a"${r==='a'?' selected':''}>Win con A</option><option value="b"${r==='b'?' selected':''}>Win con B</option><option value="d"${r==='d'?' selected':''}>Draw card</option></select></td><td>${w}</td><td>${c.energy}${c.power?` + ${c.power}P`:''}</td>`
+      +(r==='d'?`<td><input type="number" min="0" max="5" step="1" value="${eDraws(c)}" data-ed="${n}" aria-label="Cards ${n} draws"></td><td><input type="number" min="1" max="8" step="1" value="${eTurn(c)}" data-et="${n}" aria-label="First turn ${n} can be cast"> ${ETURN.has(c.name)?'<span class="w">set</span>':'<span class="w">auto</span>'}</td>`:'<td></td><td></td>')+'</tr>'}).join('')+'</tbody>'}
+$('e-roles').addEventListener('change',e=>{const t=e.target,v=t.value;
+  if(t.dataset.es){if(t.checked)ESEL.add(t.dataset.es);else ESEL.delete(t.dataset.es);eSee(deckList());return}
+  if(t.dataset.er){EROLE.set(t.dataset.er,v)}
+  else if(t.dataset.ed){const x=parseInt(v);if(!isNaN(x))EDRAWS.set(t.dataset.ed,Math.max(0,Math.min(5,x)))}
+  else if(t.dataset.et){const x=parseInt(v),c=BYNAME.get(t.dataset.et);if(!isNaN(x)){const y=Math.max(1,Math.min(8,x));if(c&&y===eAuto(c))ETURN.delete(t.dataset.et);else ETURN.set(t.dataset.et,y)}}
+  engine()});
+$('e-example').addEventListener('click',()=>{$('kpaste').value=CROC_LIST;$('kload').click();location.hash='engine'});
+const binom=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r};
+let eKey='',eRes=null,eTok=0;
+function engine(){
+  if(view!=='engine')return;
+  $('g-wiz').hidden=!S.eguide;$('e-full').hidden=!!S.eguide;
+  if(S.eguide){gRender();return}
+  const list=deckList();$('e-empty').hidden=!!list.length;$('e-main').hidden=!list.length;
+  $('emode').value=S.emode;$('emull').value=S.emull;
+  if(!list.length)return;
+  eRoles(list);
+  S.espt=S.espt==2?2:1;S.eT=Math.min(8,Math.max(2,S.eT||6));const base=eCfg(list),T=S.eT,mode=eMode(),mull=eMull();
+  const need=!base.A?'Mark at least one card as Win con A in the table below.':(S.emode>0&&!base.B)?'Mark at least one card as Win con B in the table below.':'';
+  if(need){eRes=null;eKey='';$('e-big').textContent='–';$('e-add').textContent='–';$('e-bigsub').textContent='';$('e-say').textContent=need;['e-bars','e-live','e-status','e-tnote'].forEach(i=>$(i).innerHTML='');$('e-table').innerHTML=`<tbody><tr><td style="text-align:left;white-space:normal">${need} The turn-by-turn table fills in once it's set. To see the odds of any card on its own, tick it under "Odds of seeing each card".</td></tr></tbody>`;eHand(list,base);eSee(list);return}
+  const names=[...new Set(list.filter(x=>eRole(x.c)==='d'&&eDraws(x.c)>0).map(x=>x.c.name))];
+  const key=JSON.stringify([base,T,mode,mull,S.espt,names.map(n=>[n,eTurn(BYNAME.get(n))])]);
+  eHand(list,base);eSee(list);
+  if(key===eKey&&eRes){ePaint(list);return}
+  eKey=key;eRes=null;const tok=++eTok;
+  const jobs=[['full',base],['none',eCfg(list,true)],...names.map(n=>[n,eCfg(list,n)])];
+  const out={};let i=0;$('e-status').textContent='Working it out…';
+  const step=()=>{if(tok!==eTok)return;const [nm,cfg]=jobs[i];
+    out[nm]=engSolve({...cfg,mode,T,spt:S.espt,mull});i++;
+    if(i<jobs.length){$('e-status').textContent=`Working it out… ${i} of ${jobs.length}`;setTimeout(step,0)}
+    else{eRes={out,names,base};$('e-status').textContent='';ePaint(list)}};
+  setTimeout(step,20);
+}
+function ePaint(list){
+  const {out,names,base}=eRes,T=S.eT,F=out.full,Z=out.none;if(!F||!Z||F.length!==T||Z.length!==T||names.some(n=>!out[n]||out[n].length!==T))return;
+  const tgt=eTarget(list),f=F[T-1].hit,z=Z[T-1].hit;
+  $('e-big').textContent=pct(f);
+  $('e-bigsub').textContent=`chance of ${tgt} by your turn ${T}`;
+  $('e-add').textContent=(f-z>=0?'+':'')+((f-z)*100).toFixed(1);
+  const seatW=S.eseat?'going second':'going first',mw=['keeping any 4','hunting the win con','hunting draw cards','hunting both'][S.emull];
+  const nd=base.draws.filter(d=>d.t<99).reduce((a,d)=>a+d.k,0);
+  $('e-say').textContent=`${seatW[0].toUpperCase()+seatW.slice(1)}, ${mw}: ${pct(f)} by turn ${T} with your ${nd} draw card${nd===1?'':'s'} cast, against ${pct(z)} if they sat in your hand. You see a draw card by turn ${T} ${pct(F[T-1].draw)} of the time.`;
+  $('e-bars').innerHTML=F.map((r,i)=>`<div class="bar${i+1===T?' sel':''}" title="Turn ${i+1}: ${pct(r.hit)} (never cast ${pct(Z[i].hit)})"><span class="t">Turn ${i+1}</span><div class="rail"><div class="fill" style="width:${(r.hit*100).toFixed(2)}%"></div><div class="ref" style="left:calc(${(Z[i].hit*100).toFixed(2)}% - 1px)"></div></div><span class="v">${pct(r.hit)}</span></div>`).join('');
+  const short=n=>esc(n.split(',')[0]);
+  $('e-table').innerHTML=`<thead><tr><th>Turn</th><th>Draw card seen</th><th>Never cast</th><th>Cast</th><th>Added</th>${names.map(n=>`<th>${short(n)}</th>`).join('')}</tr></thead><tbody>`
+    +F.map((r,i)=>`<tr><td>${i+1}</td><td>${pct(r.draw)}</td><td>${pct(Z[i].hit)}</td><td>${pct(r.hit)}</td><td class="plus">+${((r.hit-Z[i].hit)*100).toFixed(1)}</td>${names.map(n=>{const v=(r.hit-out[n][i].hit)*100;return `<td>${v<0.05?'–':'+'+v.toFixed(1)}</td>`}).join('')}</tr>`).join('')+'</tbody>';
+  $('e-tnote').textContent=`Each card's column is the drop when only that card is never cast, in percentage points. They overlap (two draw cards compete for the same cast), so they don't add up exactly to "Added".`;
+  // live working: closed form for the never-cast baseline where one exists
+  const N=base.N,n=4+T+(S.emull===1||S.emull===3?2:0),a=base.A,b=base.B;let L='';
+  const ok=S.emull===0||((S.emull===1||S.emull===3)&&S.emode<2);
+  if(ok){const p=S.emode==0?1-binom(N-a,n)/binom(N,n):S.emode==1?1-binom(N-a-b,n)/binom(N,n):1-(binom(N-a,n)+binom(N-b,n)-binom(N-a-b,n))/binom(N,n);
+    const tex=S.emode==0?`1-\\frac{\\binom{${N-a}}{${n}}}{\\binom{${N}}{${n}}}`:S.emode==1?`1-\\frac{\\binom{${N-a-b}}{${n}}}{\\binom{${N}}{${n}}}`:`1-\\frac{\\binom{${N-a}}{${n}}+\\binom{${N-b}}{${n}}-\\binom{${N-a-b}}{${n}}}{\\binom{${N}}{${n}}}`;
+    L=`<p style="margin:0 0 6px">Never-cast line, by hand: you've seen <b>n = ${n}</b> cards by turn ${T}${n>4+T?' (2 more from the mulligan)':''}.</p><div class="tex">${tx(tex+'='+(p*100).toFixed(2)+'\\%',1)}</div><p class="sub" style="margin:6px 0 0">The page's exact answer is ${(Z[T-1].hit*100).toFixed(2)}%${Math.abs(p-Z[T-1].hit)>5e-5?'. The gap comes from hands with fewer than 2 other cards to bottom':''}. Casting draw cards adds the rest, worked out step by step.</p>`}
+  else L=`<p style="margin:0">With this mulligan rule there's no one-line formula: whether you mulligan depends on the draw cards in your hand. The numbers are exact anyway, worked out step by step over every hand.</p>`;
+  $('e-live').innerHTML=L;
+  eCond(list,base);
+}
+
+/* ---------- Guided mode ---------- */
+// wants: [{kind:'one'|'any'|'both', a:[names], b:name}]; joint: at least one of them (exact) vs each on its own
+const G={step:1,wants:[],ed:{kind:'one',a:[],b:''},joint:0,focus:0,mull:1,c:'',t:3,msg:'',hasDraw:null,keep:0,free:0,freeT:1};
+const gTen=p=>{const n=Math.round(p*10);return `<div class="ten" aria-hidden="true">${[...Array(10)].map((_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`};
+const gIn10=p=>{const n=Math.round(p*10);return n<=0?'less than 1 game in 10':n>=10?'almost every game':`about ${n} game${n===1?'':'s'} in 10`};
+const gShort=n=>n.split(',')[0];
+function gList(){return deckList().sort((x,y)=>x.c.energy-y.c.energy||x.c.name.localeCompare(y.c.name))}
+const gNames=w=>w.kind==='both'?[w.a[0],w.b]:w.a.slice();
+function gWText(w){const A=w.a.map(gShort);
+  if(w.kind==='one')return A[0];
+  if(w.kind==='any')return A.length<=3?A.join(' or '):`${A.slice(0,3).join(', ')} or ${A.length-3} other card${A.length>4?'s':''}`;
+  return `${A[0]} and ${gShort(w.b)}`}
+const gWKind=w=>w.kind==='one'?'One card':w.kind==='any'?'Any from a group':'Combo';
+function gEdOk(e){return e.kind==='both'?(e.a.length===1&&e.b&&e.b!==e.a[0]):e.a.length>0}
+function gCondWants(){return G.joint||G.wants.length<2?G.wants:[G.wants[Math.min(G.focus,G.wants.length-1)]]}
+function gCondText(){const ws=gCondWants();return ws.length>1?'at least one of: '+ws.map(gWText).join('; '):gWText(ws[0])}
+function gValid(step,list){const names=new Set(list.map(x=>x.c.name));
+  if(step>=2&&!list.length)return false;
+  if(step>=3&&(!G.wants.length||G.wants.some(w=>gNames(w).some(n=>!names.has(n)))))return false;
+  if(step>=6&&(!G.c||!names.has(G.c)))return false;
+  if(step>=7&&G.hasDraw===null)return false;
+  return true}
+// Categories: each named card on its own, then C (the step-5 card), draw-card groups, everything else
+function gCats(list,named,cN){
+  const idx=new Map(named.map((n,i)=>[n,i])),k=named.length;let N=0,C=0;const nc=Array(k).fill(0),g=new Map();
+  for(const {c,w} of list){N+=w;
+    if(idx.has(c.name))nc[idx.get(c.name)]+=w;else if(cN&&c.name===cN)C+=w;
+    else if(G.hasDraw!==0&&eRole(c)==='d'&&eDraws(c)>0){const d=eDraws(c),cc=eCost(c),t=eTurn(c),key=d+'|'+cc+'|'+t;const x=g.get(key)||{k:0,d,c:cc,t,names:[]};x.k+=w;x.names.push(c.name);g.set(key,x)}}
+  const D=[...g.values()].sort((a,b)=>a.c-b.c||a.d-b.d);
+  const O=N-nc.reduce((s,x)=>s+x,0)-C-D.reduce((s,x)=>s+x.k,0);
+  return {N,k,nc,C,hasC:!!cN,D,O,idx}}
+function gComps(counts,n){const out=[],tot=counts.reduce((a,b)=>a+b,0),den=binom(tot,n),cur=[];
+  (function rec(i,left,pr){if(i===counts.length-1){if(left<=counts[i]){cur[i]=left;out.push([cur.slice(),pr*binom(counts[i],left)/den])}return}
+    for(let h=0;h<=Math.min(counts[i],left);h++){cur[i]=h;rec(i+1,left-h,pr*binom(counts[i],h))}})(0,n,1);return out}
+// condition over a hand of category counts: any of the given wants satisfied
+function gOkFn(cat,wants){return h=>wants.some(w=>w.kind==='both'?h[cat.idx.get(w.a[0])]>0&&h[cat.idx.get(w.b)]>0:w.a.some(n=>h[cat.idx.get(n)]>0))}
+// every opening hand: [counts, probability, cards bottomed]. Mulligan hunts the same condition, bottoming only "other" cards.
+function gHands(cat,ok,mull){
+  const init=[...cat.nc,...(cat.hasC?[cat.C]:[]),...cat.D.map(x=>x.k),cat.O],O=init.length-1,out=[];
+  const d0=cat.k+(cat.hasC?1:0),m=cat.D.length;
+  for(const [h,p] of gComps(init,4)){
+    const spare=h[O]+h.slice(d0,d0+m).reduce((a,b)=>a+b,0);
+    if(!mull||ok(h)||!spare){out.push([h,p,0,null]);continue}
+    const b=Math.min(2,spare),hb=h.slice(),gone=Array(m).fill(0);let left=b;
+    const t=Math.min(left,hb[O]);hb[O]-=t;left-=t;
+    for(let j=m-1;j>=0&&left>0;j--){const x=Math.min(left,hb[d0+j]);hb[d0+j]-=x;gone[j]+=x;left-=x}
+    const rem=init.map((c,i)=>c-h[i]);
+    for(const [h2,p2] of gComps(rem,b)){const hh=hb.map((x,i)=>x+h2[i]);out.push([hh,p*p2,b,gone])}}
+  return out}
+function gOpen(list,wants,mull){const named=[...new Set(wants.flatMap(gNames))],cat=gCats(list,named,''),ok=gOkFn(cat,wants);
+  return gHands(cat,ok,mull).reduce((s,[h,p])=>s+(ok(h)?p:0),0)}
+const gCC=new Map();
+// how: 'top' = draw 1 a turn, draw cards never cast; 'deep' = spend each turn's Energy on draw cards
+function gCond(list,how,bonus){
+  const wants=gCondWants(),key=JSON.stringify([how,bonus||0,wants,G.mull,G.c,G.hasDraw,G.keep,S.eseat,[...EROLE],[...EDRAWS],[...ECOST],list.map(x=>[x.c.name,x.w])]);if(gCC.has(key))return gCC.get(key);
+  const named=[...new Set(wants.flatMap(gNames))],cat=gCats(list,named,G.c),ok=gOkFn(cat,wants),T=8,k=cat.k,m=cat.D.length;
+  const draws=how==='deep'?cat.D:cat.D.map(x=>({...x,t:99,d:0}));
+  const base={N:cat.N,A:cat.C,B:0,mode:'a',draws,T,spt:1,mull:'none',energy:how==='deep'?{s:S.eseat,keep:G.keep}:null,bonus:bonus||null};
+  const memo=new Map();let W=0;const acc=Array(T).fill(0);
+  for(const [h,p,b,gone] of gHands(cat,ok,!!G.mull)){if(!ok(h))continue;W+=p;
+    const a=h[k],hd=h.slice(k+1,k+1+m),key2=hd.join('.')+'|'+a+'|'+b+'|'+(gone||[]).join('.');
+    let r=memo.get(key2);if(!r){r=engSolve({...base,start:{hd,a,b:0,seen:4+b,out:gone||[]}});memo.set(key2,r)}
+    if(r)r.forEach((x,i)=>acc[i]+=p*x.hit)}
+  const cond=acc.map(x=>W?x/W:0),plain=engSolve({...base}).map(x=>x.hit);
+  const res={cond,plain,W,cat};if(gCC.size>40)gCC.clear();gCC.set(key,res);return res}
+function gTurns(){return `<div class="gturns">${[2,3,4,5,6,7,8].map(t=>`<button type="button" data-gt="${t}" aria-pressed="${G.t===t}">Turn ${t}</button>`).join('')}</div>`}
+function gBars(v,ref){return `<div class="bars" role="img" aria-label="Chance by each turn">${v.map((x,i)=>i===0?'':`<div class="bar${i+1===G.t?' sel':''}"><span class="t">Turn ${i+1}</span><div class="rail"><div class="fill" style="width:${(x*100).toFixed(2)}%"></div>${ref?`<div class="ref" style="left:calc(${(ref[i]*100).toFixed(2)}% - 1px);background:var(--loss)"></div>`:''}</div><span class="v">${pct(x)}</span></div>`).join('')}</div>`}
+function gProg(list){const L=['Your deck','What you want','Your seat','Opening hand','Next card','Your card draw','Dig deep'];
+  $('g-prog').innerHTML=L.map((l,i)=>`<li><button type="button" data-gs="${i+1}"${G.step===i+1?' aria-current="step"':''}${gValid(i+1,list)?'':' disabled'}>${i+1}. ${l}</button></li>`).join('')}
+function gNav(back,next,label,ok){return `<div class="gnav">${back?`<button type="button" class="btn" data-gs="${back}">Back</button>`:'<span></span>'}${next?`<button type="button" class="btn go" data-gs="${next}"${ok?'':' disabled'}>${label}</button>`:''}</div>`}
+function gJointBox(){return G.wants.length<2?'':`<label class="chk" style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 14px"><input type="checkbox" id="g-joint"${G.joint?' checked':''}> <span><b>Joint:</b> show the odds of getting <b>at least one</b> of these. Leave it blank to see each one on its own.</span></label>`}
+function gRender(){
+  const list=gList(),N=list.reduce((s,x)=>s+x.w,0);
+  while(G.step>1&&!gValid(G.step,list))G.step--;
+  gProg(list);let h='';
+  const opt=(cur,skip)=>list.filter(x=>!skip||!skip.has(x.c.name)).map(({c,w})=>`<option value="${esc(c.name)}"${c.name===cur?' selected':''}>${esc(c.name)} (${w} cop${w>1?'ies':'y'})</option>`).join('');
+  if(G.step===1){
+    h=`<h3>Step 1: Your deck</h3><p>Paste your deck list below and press <b>Load my deck</b>. You can copy it straight from your deck builder, or type one card per line, like <code>3 Kai'Sa, Survivor</code>.</p>
+    ${N?`<p class="gok">Deck loaded: ${N} cards.${N!==39?` A Riftbound main deck has 39 (the champion sits outside them), so the odds below are for ${N}.`:''}</p>`:''}
+    <textarea id="g-paste" spellcheck="false" placeholder="Paste your deck list here"></textarea>
+    <div class="row"><button type="button" class="btn" id="g-load" style="background:var(--keepbg)">Load my deck</button><button type="button" class="btn" id="g-ex">Try an example deck</button></div>
+    ${G.msg?`<p class="gnote">${esc(G.msg)}</p>`:''}
+    ${gNav(0,2,'Next: what do you want to draw?',N>0)}`}
+  else if(G.step===2){
+    const e=G.ed,K=(k,t,d)=>`<button type="button" class="gopt" data-gk="${k}" aria-pressed="${e.kind===k}"><b>${t}</b><span>${d}</span></button>`;
+    h=`<h3>Step 2: What do you want in your opening hand?</h3><p>Your opening hand is the first 4 cards you draw. Add everything you'd be happy to see. You can add as many as you like, and mix the types.</p>`;
+    if(G.wants.length)h+=`<div class="gwants">${G.wants.map((w,i)=>`<div class="gw"><span class="w">${gWKind(w)}</span><b>${esc(gWText(w))}</b><button type="button" class="btn" data-grm="${i}" aria-label="Remove ${esc(gWText(w))}">Remove</button></div>`).join('')}</div>`+gJointBox();
+    h+=`<div class="gadd"><p><b>${G.wants.length?'Add another':'Add what you want to see'}</b></p>
+    <div class="gopts">${K('one','One card','A specific card, like your best early play.')}${K('any','Any card from a group','Any one of several cards, like any of your 2-cost units.')}${K('both','Two cards together','One of each of two cards, like a combo.')}</div>`;
+    if(e.kind==='one')h+=`<label for="g-a1"><b>Which card?</b></label><select id="g-a1"><option value="">Choose a card</option>${opt(e.a[0])}</select>`;
+    else if(e.kind==='any')h+=`<p>Tick every card that counts. Having any one of them is a success.</p><div class="gpick">${list.map(({c,w})=>`<label><input type="checkbox" data-ga="${esc(c.name)}"${e.a.includes(c.name)?' checked':''}> ${esc(c.name)}<span class="w">${w}× · ${c.energy} Energy</span></label>`).join('')}</div>`;
+    else h+=`<label for="g-a1"><b>First card</b></label><select id="g-a1"><option value="">Choose a card</option>${opt(e.a[0])}</select><label for="g-b1"><b>Second card</b></label><select id="g-b1"><option value="">Choose a card</option>${opt(e.b)}</select>${e.b&&e.b===e.a[0]?'<p class="warn">Pick two different cards.</p>':''}`;
+    h+=`<div><button type="button" class="btn" id="g-addw" style="background:var(--keepbg)"${gEdOk(e)?'':' disabled'}>Add this to my list</button></div></div>`;
+    h+=gNav(1,3,'Next: your seat',gValid(3,list))}
+  else if(G.step===3){
+    h=`<h3>Step 3: Are you going first or second?</h3><p>Your opening hand is the same either way: 4 cards. The seat matters later. Going second you get 3 runes on your first turn instead of 2, so some cards can be played a turn sooner.</p>
+    <div class="gopts"><button type="button" class="gopt" data-gseat="0" aria-pressed="${!S.eseat}"><b>Going first</b><span>2 runes on turn 1.</span></button><button type="button" class="gopt" data-gseat="1" aria-pressed="${!!S.eseat}"><b>Going second</b><span>3 runes on turn 1.</span></button></div>
+    ${gNav(2,4,'Next: see the odds',true)}`}
+  else if(G.step===4){
+    const multi=G.wants.length>1,cell=(p0,p1,main)=>`<div class="${main?'main':''}"><div class="big">${pct(p0)}</div><p>if you keep whatever you draw: ${gIn10(p0)}.</p>${gTen(p0)}</div><div><div class="big">${pct(p1)}</div><p>if you mulligan to look for ${multi&&G.joint?'any of them':'it'}: ${gIn10(p1)}.</p>${gTen(p1)}</div>`;
+    h=`<h3>Step 4: Your opening hand</h3>`+gJointBox();
+    const each=G.wants.map(w=>({w,p0:gOpen(list,[w],false),p1:gOpen(list,[w],true)}));
+    if(multi&&G.joint){const p0=gOpen(list,G.wants,false),p1=gOpen(list,G.wants,true);
+      h+=`<p>The odds of having <b>at least one</b> of your ${G.wants.length} wants in your first 4 cards:</p><div class="gres">${cell(p0,p1,1)}</div>
+      <p class="gnote">This is exact: it checks every possible hand, so a hand that satisfies two of your wants is only counted once.</p>`}
+    else{h+=multi?`<p>Each of your wants on its own, in your first 4 cards:</p>`:`<p>Here are the odds of having <b>${esc(gWText(G.wants[0]))}</b> in your first 4 cards.</p>`;
+      h+=each.map(({w,p0,p1},i)=>`${multi?`<p style="margin-top:6px"><b>${i+1}. ${esc(gWText(w))}</b> <span class="w">${gWKind(w)}</span></p>`:''}<div class="gres">${cell(p0,p1,1)}</div>`).join('');
+      if(multi){const ind=1-each.reduce((s,x)=>s*(1-x.p0),1);
+        h+=`<p class="gnote">If you treat them as independent, the chance of at least one is 1 − (chance each one misses, multiplied together) = <b>${pct(ind)}</b> keeping your 4. That's only an estimate: your cards come from one deck, so the wants aren't truly independent. Tick <b>Joint</b> above for the exact number.</p>`}}
+    h+=`<p class="gnote">A mulligan lets you put up to 2 cards from your opening hand on the bottom of your deck and draw 2 new ones. Here you'd only send away cards that aren't on your list (other cards first, draw cards only if you must), and only when you don't have what you're looking for yet.</p>
+    <p><b>Will you mulligan to look for it?</b> Your answer is used in the next step.</p>
+    <div class="gopts"><button type="button" class="gopt" data-gm="1" aria-pressed="${!!G.mull}"><b>Yes, mulligan</b><span>Send up to 2 other cards back if it's missing.</span></button><button type="button" class="gopt" data-gm="0" aria-pressed="${!G.mull}"><b>No, keep my 4</b><span>Play whatever I draw.</span></button></div>`;
+    const w0=G.wants[0],cat=gCats(list,gNames(w0),''),n=cat.N,a=cat.nc[0],b=cat.nc[1]||0,ka=w0.kind==='any'?cat.nc.reduce((s,x)=>s+x,0):a;
+    const tex=w0.kind==='both'?`1-\\frac{\\binom{${n-a}}{4}+\\binom{${n-b}}{4}-\\binom{${n-a-b}}{4}}{\\binom{${n}}{4}}`:`1-\\frac{\\binom{${n-ka}}{4}}{\\binom{${n}}{4}}`;
+    h+=`<details class="work"><summary>How this is worked out</summary><div style="padding:0 18px 16px"><p class="sub">Count every possible 4-card hand from your ${n} cards, and how many of them have what you want. The share of hands that do is the answer. For ${esc(gWText(w0))}, keeping your 4:</p><div class="tex">${tx(tex+'='+(gOpen(list,[w0],false)*100).toFixed(1)+'\\%',1)}</div><p class="sub">The fraction is the chance that every card misses. <span class="katex">${tx('\\binom{a}{b}')}</span> means "the number of ways to pick b cards from a". With a mulligan, the page also counts every pair of replacement cards you could draw. "Joint" goes through every hand and asks whether any of your wants is in it, so overlaps are never counted twice.</p></div></details>
+    ${gNav(3,5,'Next: what else do you want to draw?',true)}`}
+  else if(G.step===5){
+    if(G.t<2)G.t=2;
+    const multi=G.wants.length>1,cw=gCondWants(),used=new Set(cw.flatMap(gNames));
+    const avail=list.filter(x=>!used.has(x.c.name));if(G.c&&!avail.some(x=>x.c.name===G.c))G.c='';
+    h=`<h3>Step 5: The next card you want</h3>`;
+    if(multi&&!G.joint)h+=`<p><b>Which of your wants should we assume you got?</b> Or tick Joint to assume at least one of them.</p><div class="gopts">${G.wants.map((w,i)=>`<button type="button" class="gopt" data-gf="${i}" aria-pressed="${G.focus===i}"><b>${esc(gWText(w))}</b><span>${gWKind(w)}</span></button>`).join('')}</div>`+gJointBox();
+    else if(multi)h+=gJointBox();
+    const tg=esc(gCondText());
+    h+=`<p>Say your opening hand has <b>${tg}</b>${G.mull?' (after a mulligan, if you needed one)':''}. What else do you want to draw, and by which turn?</p>
+    <label for="g-c"><b>The next card you want</b></label><select id="g-c"><option value="">Choose a card</option>${avail.map(({c,w})=>`<option value="${esc(c.name)}"${c.name===G.c?' selected':''}>${esc(c.name)} (${w} cop${w>1?'ies':'y'})</option>`).join('')}</select>
+    <p><b>By the end of which of your turns?</b></p>${gTurns()}`;
+    if(G.c){const r=gCond(list,'top'),pc=r.cond[G.t-1],pp=r.plain[G.t-1],cn=esc(gShort(G.c));
+      h+=`<p>First, <b>top-decking</b>: you only draw your 1 card a turn and don't cast any draw cards.</p>
+      <div class="gres"><div class="main"><div class="big">${pct(pc)}</div><p>chance you've drawn <b>${cn}</b> by the end of turn ${G.t}, given your opening hand had ${tg}: ${gIn10(pc)}.</p>${gTen(pc)}</div>
+      <div><div class="big" style="color:var(--mute)">${pct(pp)}</div><p>the same chance if you knew nothing about your opening hand.</p></div></div>
+      <p class="gnote">${pc<pp-0.0005?`Knowing what's in your hand lowers the odds a little: those cards fill hand slots that could have been ${cn}.`:pc>pp+0.0005?`Knowing your hand raises the odds${G.mull?': the mulligan digs 2 cards deeper':''}.`:'Knowing your hand makes almost no difference here.'}</p>
+      ${gBars(r.cond)}
+      <p class="gnote">You draw 1 card every turn, turn 1 included, in either seat. By the end of turn ${G.t} that's ${4+G.t} cards seen${G.mull?', plus up to 2 from a mulligan':''}.</p>
+      <details class="work"><summary>How this is worked out</summary><div style="padding:0 18px 16px"><p class="sub">The page goes through every opening hand that has ${tg}. For each one it looks at what's left in your deck: ${r.cat.N-4} cards, or ${r.cat.N-6} after a mulligan, since the 2 you bottom won't come back in time. Then it works out the chance that ${cn} turns up in the cards you'll draw. For a hand with no mulligan, by turn ${G.t}:</p>
+      <div class="tex">${tx(`1-\\frac{\\binom{${r.cat.N-4-r.cat.C}}{${G.t}}}{\\binom{${r.cat.N-4}}{${G.t}}}=${((1-binom(r.cat.N-4-r.cat.C,G.t)/binom(r.cat.N-4,G.t))*100).toFixed(1)}\\%`,1)}</div>
+      <p class="sub">The answer averages all those hands, weighted by how likely each one is. In statistics this is a conditional probability, worked out with the hypergeometric distribution: drawing from a deck without putting cards back.</p></div></details>`}
+    h+=gNav(4,6,'Next: dig deeper with card draw',!!G.c)}
+  else if(G.step===6){
+    const used=new Set([...gCondWants().flatMap(gNames),G.c]);
+    const cand=list.filter(x=>!used.has(x.c.name));
+    const drawRows=cand.filter(x=>eRole(x.c)==='d'),others=cand.filter(x=>eRole(x.c)!=='d');
+    h=`<h3>Step 6: Your card draw</h3><p>Top-decking means you only see 1 new card a turn. Cards that draw more let you dig deeper. <b>Does your deck have cards that draw cards?</b></p>
+    <div class="gopts"><button type="button" class="gopt" data-gh="1" aria-pressed="${G.hasDraw===1}"><b>Yes</b><span>Let's check which ones.</span></button><button type="button" class="gopt" data-gh="0" aria-pressed="${G.hasDraw===0}"><b>No</b><span>I'll only top-deck.</span></button></div>`;
+    if(G.hasDraw===1){
+      h+=`<p><b>Double-check these.</b> The card database marks cards that draw, but not how many cards they draw. Look at each card and fix the numbers. Untick anything that doesn't really draw, or only draws in a situation you won't be in.</p>
+      <div class="scroll"><table class="hy gdraw"><thead><tr><th>Draws?</th><th>Card</th><th>Copies</th><th>Cards it draws</th><th>Energy cost</th><th>First turn</th></tr></thead><tbody>${drawRows.map(({c,w})=>{const n=esc(c.name);return `<tr><td><input type="checkbox" checked data-gdo="${n}" aria-label="${n} draws cards"></td><td>${n}${c.power?` <span class="w">+${c.power} Power</span>`:''}</td><td>${w}</td><td><input type="number" min="1" max="5" step="1" value="${eDraws(c)}" data-gdd="${n}" aria-label="Cards ${n} draws"></td><td><input type="number" min="0" max="12" step="1" value="${eCost(c)}" data-gdc="${n}" aria-label="Energy cost of ${n}"></td><td>Turn ${engFirstTurn(eCost(c),S.eseat)}</td></tr>`}).join('')||`<tr><td colspan="6" style="text-align:left">No draw cards marked yet. Add one below.</td></tr>`}</tbody></table></div>
+      <div class="row"><select id="g-dadd" style="max-width:420px"><option value="">Add another card that draws…</option>${others.map(({c,w})=>`<option value="${esc(c.name)}">${esc(c.name)} (${w}×, ${c.energy} Energy)</option>`).join('')}</select></div>
+      <p class="gnote">Cards on your list from step 2 and ${esc(gShort(G.c))} aren't shown: they're what you're looking for, so they aren't cast for draw. Power costs aren't counted, so if a card needs Power you won't have early, raise its Energy cost to push it later.</p>
+      <label for="g-keep"><b>Energy to keep each turn for your other plays</b></label><select id="g-keep">${[0,1,2,3,4].map(v=>`<option value="${v}"${G.keep===v?' selected':''}>${v===0?'None: spend it all on drawing':v+' Energy'}</option>`).join('')}</select>`}
+    else if(G.hasDraw===0)h+=`<p class="gnote">Then your odds are the top-decking ones from step 5. You can still go to the next step to see them side by side.</p>`;
+    h+=gNav(5,7,'Next: see how deep you get',G.hasDraw!==null)}
+  else{
+    const top=gCond(list,'top'),deep=gCond(list,'deep'),cn=esc(gShort(G.c)),tg=esc(gCondText()),pt=top.cond[G.t-1],pd=deep.cond[G.t-1];
+    const gs=deep.cat.D,dn=gs.flatMap(x=>x.names.map(n=>`${esc(gShort(n))} (${x.c} Energy, draws ${x.d})`));
+    h=`<h3>Step 7: Dig deep</h3><p>Now you spend each turn's Energy on your draw cards${G.keep?`, keeping ${G.keep} Energy for other plays`:''}, to see as many cards as you can. Given your opening hand had <b>${tg}</b>, the chance of finding <b>${cn}</b> by the end of turn:</p>${gTurns()}
+    <div class="gres"><div class="main"><div class="big">${pct(pd)}</div><p>digging with your draw cards: ${gIn10(pd)}.</p>${gTen(pd)}</div><div><div class="big" style="color:var(--mute)">${pct(pt)}</div><p>top-decking.</p>${gTen(pt)}</div></div>
+    <p>${gs.length?`Digging adds <b>${((pd-pt)*100).toFixed(1)} points</b> by turn ${G.t}.`:'With no draw cards marked, digging and top-decking are the same.'}</p>
+    <div class="legend" aria-hidden="true"><span><i class="pip k"></i>Digging</span><span><i style="display:inline-block;width:3px;height:14px;background:var(--loss)"></i>Top-decking</span></div>
+    ${gBars(deep.cond,top.cond)}
+    <div class="scroll"><table class="hy"><thead><tr><th>Turn</th><th>Energy</th><th>Top-decking</th><th>Digging</th><th>Gained</th></tr></thead><tbody>${deep.cond.map((v,i)=>i===0?'':`<tr${i+1===G.t?' style="font-weight:700"':''}><td>${i+1}</td><td>${Math.min(12,2*(i+1)+S.eseat)}</td><td>${pct(top.cond[i])}</td><td>${pct(v)}</td><td class="plus">+${((v-top.cond[i])*100).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="gfree"><h4>Too much thinking? What if you just got free draws?</h4>
+      <p>Forget costs and card text. Press the button and you draw that many extra cards, free, on the turn you pick. It's on top of digging with your draw cards.</p>
+      <div class="row"><button type="button" class="btn go" id="g-free">Give me a free draw</button>${G.free?`<button type="button" class="btn" id="g-free0">Take them back</button>`:''}
+      <label style="display:flex;gap:8px;align-items:center">They arrive on <select id="g-freeT" style="width:auto">${[1,2,3,4,5,6,7,8].map(t=>`<option value="${t}"${G.freeT===t?' selected':''}>turn ${t}</option>`).join('')}</select></label></div>
+      ${G.free?(()=>{const fr=gCond(list,'deep',{t:G.freeT,k:G.free}),pf=fr.cond[G.t-1];
+        return G.freeT>G.t?`<p class="gnote">Your ${G.free} free draw${G.free>1?'s':''} arrive on turn ${G.freeT}, after turn ${G.t}, so they don't help yet. Pick an earlier turn.</p>`
+        :`<div class="gres"><div class="main"><div class="big">${pct(pf)}</div><p>with <b>${G.free} free draw${G.free>1?'s':''}</b> on turn ${G.freeT}: ${gIn10(pf)}. That's <b>+${((pf-pd)*100).toFixed(1)} points</b> over digging alone.</p>${gTen(pf)}</div></div>
+        <p class="gnote">Each free draw is worth about ${((pf-pd)*100/G.free).toFixed(1)} points here. Use it to judge a real card: a card that draws 1 is worth at most that, and less if it costs Energy you'd rather spend or comes later.</p>`})():''}
+    </div>
+    <details class="work"><summary>How digging works</summary><div style="padding:0 18px 16px"><p class="sub">Each turn you draw your 1 card, then spend that turn's Energy (${S.eseat?'3 on turn 1, then 2 more each turn':'2 on turn 1, then 2 more each turn'}, up to 12${G.keep?`, minus the ${G.keep} you keep`:''}) on draw cards in your hand, biggest draw first, cheaper first when two draw the same. If a draw card draws another draw card and you still have the Energy, you cast that one too, so draws can chain in one turn. Your draw cards: ${dn.join(', ')||'none'}.</p>
+    <p class="sub">The page follows every possible order of your deck exactly, turn by turn: what's left in it, which draw cards are in your hand, and how much Energy you have left. That's a Markov chain built on the hypergeometric distribution. Nothing is simulated.</p></div></details>
+    <div class="gnav"><button type="button" class="btn" data-gs="6">Back</button><span style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" id="g-restart">Start over with a new question</button><button type="button" class="btn" id="g-full">Open the full calculator</button></span></div>`}
+  $('g-body').innerHTML=h;
+}
+$('g-prog').addEventListener('click',e=>{const b=e.target.closest('[data-gs]');if(b&&!b.disabled){G.step=+b.dataset.gs;gRender()}});
+$('g-body').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+  if(d.gs){G.step=+d.gs;gRender();$('g-body').scrollIntoView({block:'nearest'});return}
+  if(d.gk){if(G.ed.kind!==d.gk){G.ed.kind=d.gk;G.ed.a=G.ed.a.slice(0,d.gk==='any'?99:1)}gRender();return}
+  if(d.grm!==undefined){G.wants.splice(+d.grm,1);G.focus=0;gRender();return}
+  if(d.gf!==undefined){G.focus=+d.gf;gRender();return}
+  if(b.id==='g-addw'){const e2=G.ed;if(!gEdOk(e2))return;G.wants.push({kind:e2.kind,a:e2.a.slice(),b:e2.kind==='both'?e2.b:''});G.ed={kind:e2.kind,a:[],b:''};gRender();return}
+  if(d.gseat!==undefined){S.eseat=+d.gseat;save();gRender();return}
+  if(d.gm!==undefined){G.mull=+d.gm;gRender();return}
+  if(d.gt){G.t=+d.gt;gRender();return}
+  if(d.gh!==undefined){G.hasDraw=+d.gh;gRender();return}
+  if(b.id==='g-free'){G.free=Math.min(10,G.free+1);gRender();return}
+  if(b.id==='g-free0'){G.free=0;gRender();return}
+  if(b.id==='g-load'){const t=$('g-paste').value.trim();if(!t){G.msg='Paste a list first.';gRender();return}$('kpaste').value=t;$('kload').click();G.msg=$('kmsg')?$('kmsg').textContent:'';gRender();return}
+  if(b.id==='g-ex'){$('kpaste').value=CROC_LIST;$('kload').click();G.msg='Loaded the example deck (Renekton, from the Croc Index tab).';gRender();return}
+  if(b.id==='g-restart'){G.step=2;G.wants=[];G.ed={kind:'one',a:[],b:''};G.c='';G.focus=0;gRender();return}
+  if(b.id==='g-full'){S.eguide=0;const ws=gCondWants(),w=ws[0];
+    const A=new Set(ws.length>1?ws.flatMap(gNames):(w.kind==='both'?[w.a[0]]:w.a)),B=new Set(ws.length===1&&w.kind==='both'?[w.b]:[]);
+    S.emode=B.size?2:0;
+    for(const {c} of deckList()){if(A.has(c.name))EROLE.set(c.name,'a');else if(B.has(c.name))EROLE.set(c.name,'b');else if(['a','b'].includes(eRole(c)))EROLE.set(c.name,eIsDraw(c)?'d':'o')}
+    S.emull=G.mull?3:0;render();window.scrollTo({top:0})}});
+$('g-body').addEventListener('change',e=>{const t=e.target;
+  if(t.id==='g-joint'){G.joint=t.checked?1:0;gRender();return}
+  if(t.id==='g-a1'){G.ed.a=t.value?[t.value]:[];gRender()}
+  else if(t.id==='g-b1'){G.ed.b=t.value;gRender()}
+  else if(t.dataset.ga){const n=t.dataset.ga;G.ed.a=G.ed.a.filter(x=>x!==n);if(t.checked)G.ed.a.push(n);const ab=$('g-addw');if(ab)ab.disabled=!gEdOk(G.ed)}
+  else if(t.id==='g-c'){G.c=t.value;gRender()}
+  else if(t.dataset.gdo){if(!t.checked){EROLE.set(t.dataset.gdo,'o');gRender()}}
+  else if(t.dataset.gdd){const x=parseInt(t.value);if(!isNaN(x))EDRAWS.set(t.dataset.gdd,Math.max(1,Math.min(5,x)));gRender()}
+  else if(t.dataset.gdc){const x=parseInt(t.value);if(!isNaN(x)){ECOST.set(t.dataset.gdc,Math.max(0,Math.min(12,x)));ETURN.delete(t.dataset.gdc)}gRender()}
+  else if(t.id==='g-dadd'){if(t.value){EROLE.set(t.value,'d');gRender()}}
+  else if(t.id==='g-keep'){G.keep=+t.value;gRender()}
+  else if(t.id==='g-freeT'){G.freeT=+t.value;gRender()}});
+
+const ESEL=new Set();let eSKey='',eSRes=new Map(),eSTok=0;
+function eSee(list){
+  const have=new Set(list.map(x=>x.c.name));for(const n of [...ESEL])if(!have.has(n))ESEL.delete(n);
+  const sel=list.filter(x=>ESEL.has(x.c.name)).sort((x,y)=>x.c.energy-y.c.energy||x.c.name.localeCompare(y.c.name));
+  $('es-empty').hidden=!!sel.length;
+  if(!sel.length){$('es-table').innerHTML='';$('es-status').textContent='';return}
+  const T=Math.min(8,Math.max(2,S.eT||6)),spt=S.espt==2?2:1,mull=eMull();
+  const ctx=JSON.stringify([eCfg(list),T,spt,mull,S.eseat]);
+  if(ctx!==eSKey){eSKey=ctx;eSRes=new Map()}
+  const paint=()=>{const head=`<thead><tr><th>Card</th><th>Copies</th>${[...Array(T).keys()].map(i=>`<th>T${i+1}</th>`).join('')}</tr></thead>`;
+    $('es-table').innerHTML=head+'<tbody>'+sel.map(({c,w})=>{const r=eSRes.get(c.name);
+      return `<tr><td>${esc(c.name)}</td><td>${w}</td>${r?r.map(x=>`<td>${pct(x.hit)}</td>`).join(''):`<td colspan="${T}" class="w">working…</td>`}</tr>`}).join('')+'</tbody>'};
+  const todo=sel.filter(x=>!eSRes.has(x.c.name));paint();
+  if(!todo.length){$('es-status').textContent='';return}
+  const tok=++eSTok;let i=0;
+  const step=()=>{if(tok!==eSTok)return;const {c}=todo[i];
+    eSRes.set(c.name,engSolve({...eCfg(list,undefined,c.name),mode:'a',T,spt,mull}));i++;
+    if(i<todo.length){$('es-status').textContent=`Working… ${i} of ${todo.length}`;if(i%3===0)paint();setTimeout(step,0)}else{$('es-status').textContent='';paint()}};
+  $('es-status').textContent=`Working… 0 of ${todo.length}`;setTimeout(step,10);
+}
+$('es-all').addEventListener('click',()=>{const l=deckList();l.forEach(x=>ESEL.add(x.c.name));eRoles(l);eSee(l)});
+$('es-win').addEventListener('click',()=>{const l=deckList();ESEL.clear();l.filter(x=>['a','b'].includes(eRole(x.c))).forEach(x=>ESEL.add(x.c.name));eRoles(l);eSee(l)});
+$('es-none').addEventListener('click',()=>{const l=deckList();ESEL.clear();eRoles(l);eSee(l)});
+const EH={a:0,b:0,m:0,g:{}};
+function eHand(list,base){
+  const gs=base.draws.filter(d=>d.t<99);
+  let h=`<label><span>Mulliganed 2 to the bottom</span><input type="checkbox" data-eh="m"${EH.m?' checked':''}></label>`;
+  if(S.emode==2)h+=`<label><span>Holding A already</span><input type="checkbox" data-eh="a"${EH.a?' checked':''}></label><label><span>Holding B already</span><input type="checkbox" data-eh="b"${EH.b?' checked':''}></label>`;
+  for(const g of gs){const id=g.d+'|'+g.t,v=Math.min(EH.g[id]||0,g.k);
+    h+=`<label><span>${esc(g.names.map(n=>n.split(',')[0]).join(' / '))} <span class="w">draw ${g.d}, turn ${g.t}+</span></span><select data-eg="${id}">${[...Array(Math.min(g.k,4)+1).keys()].map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('')}</select></label>`}
+  $('e-hand').innerHTML=h}
+$('e-hand').addEventListener('change',e=>{const t=e.target;if(t.dataset.eh)EH[t.dataset.eh]=t.checked?1:0;if(t.dataset.eg)EH.g[t.dataset.eg]=+t.value;engine()});
+function eCond(list,base){
+  if(!eRes)return;const gs=base.draws,T=S.eT,mode=eMode();
+  const hd=gs.map(g=>g.t<99?Math.min(EH.g[g.d+'|'+g.t]||0,g.k):0),a=S.emode==2?EH.a:0,b=S.emode==2?EH.b:0;
+  const tot=hd.reduce((x,y)=>x+y,0)+a+b;
+  if(tot>4){$('e-ctable').innerHTML='';$('e-cnote').textContent=`That's ${tot} cards; a hand holds 4.`;return}
+  const st={hd,a,b,mull:!!EH.m},z={hd:hd.map(()=>0),a,b,mull:!!EH.m};
+  const r1=engSolve({...base,mode,T,spt:S.espt,mull:'none',start:st}),r0=engSolve({...base,mode,T,spt:S.espt,mull:'none',start:z});
+  if(!r1||!r0){$('e-ctable').innerHTML='';$('e-cnote').textContent='That hand needs more copies than the deck has.';return}
+  const R=base.N-4-(EH.m?2:0);
+  $('e-ctable').innerHTML=`<thead><tr><th>Hand</th>${r1.map(r=>`<th>T${r.t}</th>`).join('')}</tr></thead><tbody><tr><td>Your hand</td>${r1.map(r=>`<td>${pct(r.hit)}</td>`).join('')}</tr><tr><td>Same, no draw cards in it</td>${r0.map(r=>`<td>${pct(r.hit)}</td>`).join('')}</tr><tr><td>Difference</td>${r1.map((r,i)=>`<td class="plus">+${((r.hit-r0[i].hit)*100).toFixed(1)}</td>`).join('')}</tr></tbody>`;
+  $('e-cnote').textContent=`Drawing from the ${R} cards ${EH.m?'above the 2 you bottomed':'left after your 4'}. Draw cards you pick up later are counted too.`;
+}
+document.querySelectorAll('[data-tex]').forEach(el=>el.innerHTML=tx(el.dataset.tex,1));
+$('emode').addEventListener('change',e=>{S.emode=+e.target.value;save();engine()});
+$('emull').addEventListener('change',e=>{S.emull=+e.target.value;save();engine()});
 
 let tab='how';
 function setTab(p){tab=p;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.p===p)));
@@ -1587,10 +2108,11 @@ function setTab(p){tab=p;document.querySelectorAll('.tabs button').forEach(b=>b.
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.p)));
 
 function route(){
-  const h=(location.hash||'').slice(1);view=['draw','cards','deck','croc'].includes(h)?h:'power';
+  const h=(location.hash||'').slice(1);view=h==='draw'?'engine':['cards','deck','croc','engine'].includes(h)?h:'power';
   document.querySelectorAll('nav.tools a').forEach(a=>{if(a.dataset.view===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  for(const v of ['power','draw','cards','deck','croc'])$('v-'+v).classList.toggle('on',view===v);
+  for(const v of ['power','cards','deck','croc','engine'])$('v-'+v).classList.toggle('on',view===v);
   document.querySelectorAll('[data-for]').forEach(x=>x.hidden=x.dataset.for!==view);
+  engine();
   save();
 }
 window.addEventListener('hashchange',route);
