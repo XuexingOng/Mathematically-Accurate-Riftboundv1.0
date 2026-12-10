@@ -319,6 +319,9 @@ table.hy{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric
 .gdraw td:nth-child(2),.gdraw th:nth-child(2),.gdraw td:first-child,.gdraw th:first-child{text-align:left}
 .ghold{display:grid;gap:10px}
 .gfree{border:1px dashed var(--pow);border-radius:12px;padding:14px 16px;display:grid;gap:10px}
+.gmisc{display:grid;gap:10px;border:1px dashed var(--line);border-radius:12px;padding:14px 16px}
+.gmisc .gm select{width:auto;min-height:40px}
+.gstep{display:inline-flex;gap:8px;align-items:center}.gstep .btn{min-width:44px;font-size:20px}
 .gfree #g-free{background:var(--pow);border-color:var(--pow);color:#fff}
 .gfree h4{margin:0;font:700 22px/1.1 "Barlow Condensed",sans-serif;color:var(--pow)}
 .gadd .btn:disabled{opacity:.4;cursor:default}
@@ -1847,8 +1850,42 @@ function ePaint(list){
 }
 
 /* ---------- Guided mode ---------- */
-// wants: [{kind:'one'|'any'|'both', a:[names], b:name}]; joint: at least one of them (exact) vs each on its own
-const G={step:1,wants:[],ed:{kind:'one',a:[],b:''},joint:0,focus:0,mull:1,c:'',t:3,msg:'',hasDraw:null,keep:0,free:0,freeT:1,hold:{}};
+// Exact distribution of how many new copies of each target card you've seen by each turn.
+// cfg: {q targets, rem:[targets..q, draw groups..m, other], hd:[draw cards in hand], draws:[{d,c,t}], T, energy:{s,keep}|null, spt, bonus:{t,k}|null}
+// How many non-draw cards you see after your opening hand, by turn. Draw cards decide how deep you dig;
+// which non-draw cards you see is then a plain hypergeometric draw, so wishlist cards needn't be tracked here.
+// cfg: {rem:[draw groups m..., non-draw pool], hd:[draw cards in hand], draws:[{d,c,t}], T, energy:{s,keep}|null, bonus:{t,k}|null}
+function engX(cfg){
+  const draws=cfg.draws,m=draws.length,C=m+1,F=C+m,T=cfg.T,EN=cfg.energy,ND0=cfg.rem[m];
+  const rad=[...cfg.rem.map(x=>x+1),...draws.map((_,j)=>cfg.rem[j]+cfg.hd[j]+1)],mul=[];{let x=1;for(let i=0;i<F;i++){mul.push(x);x*=rad[i]}}
+  const dec=(k,s)=>{for(let i=0;i<F;i++){s[i]=k%rad[i];k=(k-s[i])/rad[i]}return s};
+  const tmp=new Array(F),add=(M,k,p)=>M.set(k,(M.get(k)||0)+p);
+  function drawK(M,k){for(let r=0;r<k;r++){const n=new Map();
+    for(const [key,p] of M){dec(key,tmp);let R=0;for(let i=0;i<C;i++)R+=tmp[i];
+      if(!R){add(n,key,p);continue}
+      for(let i=0;i<C;i++){const c=tmp[i];if(!c)continue;let nk=key-mul[i];if(i<m)nk+=mul[C+i];add(n,nk,p*c/R)}}
+    M=n}return M}
+  let k0=0;[...cfg.rem,...cfg.hd].forEach((v,i)=>k0+=v*mul[i]);
+  let cur=new Map([[k0,1]]);const rows=[];
+  for(let t=1;t<=T;t++){
+    cur=drawK(cur,1+(cfg.bonus&&cfg.bonus.t===t?cfg.bonus.k:0)+(cfg.extra?cfg.extra[t-1]||0:0));
+    if(m){const b0=EN?Math.max(0,Math.min(12,2*t+EN.s)-(EN.keep||0)):1;
+      let work=new Map();for(const [k,p] of cur)work.set(k*64+b0,p);const done=new Map();
+      while(work.size){const nx=new Map();
+        for(const [kb,p] of work){const bud=kb%64,key=(kb-bud)/64;dec(key,tmp);let best=-1;
+          for(let j=0;j<m;j++){if(!tmp[C+j])continue;const dj=draws[j];const can=EN?(dj.c<=bud&&dj.d>0):(bud>0&&dj.t<=t&&dj.d>0);
+            if(can&&(best<0||dj.d>draws[best].d||(dj.d===draws[best].d&&dj.c<draws[best].c)))best=j}
+          if(best<0){add(done,key,p);continue}
+          const nb=bud-(EN?draws[best].c:1);
+          for(const [k2,p2] of drawK(new Map([[key-mul[C+best],p]]),draws[best].d))add(nx,k2*64+nb,p2)}
+        work=nx}
+      cur=done}
+    const out=new Map();for(const [k,p] of cur){dec(k,tmp);add(out,ND0-tmp[m],p)}
+    rows.push(out)}
+  return rows}
+
+// wants (step 2) and wishlist items: {kind:'one'|'any'|'both', a:[names], b:name}
+const G={step:1,wants:[],ed:{kind:'one',a:[],b:''},joint:0,focus:0,mull:1,wish:[],wed:{kind:'one',a:[],b:''},wf:0,wjoint:0,t:3,msg:'',hasDraw:null,keep:0,hold:{},misc:[],ff:{k:3,t:2,hand:'any'}};
 const gTen=p=>{const n=Math.round(p*10);return `<div class="ten" aria-hidden="true">${[...Array(10)].map((_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`};
 const gIn10=p=>{const n=Math.round(p*10);return n<=0?'less than 1 game in 10':n>=10?'almost every game':`about ${n} game${n===1?'':'s'} in 10`};
 const gShort=n=>n.split(',')[0];
@@ -1862,82 +1899,119 @@ const gWKind=w=>w.kind==='one'?'One card':w.kind==='any'?'Any from a group':w.b=
 function gEdOk(e){if(e.kind!=='both')return e.a.length>0;if(e.a.length!==1||!e.b)return false;if(e.b!==e.a[0])return true;const x=deckList().find(y=>y.c.name===e.b);return !!x&&x.w>=2}
 function gCondWants(){return G.joint||G.wants.length<2?G.wants:[G.wants[Math.min(G.focus,G.wants.length-1)]]}
 function gCondText(){const ws=gCondWants();return ws.length>1?'at least one of: '+ws.map(gWText).join('; '):gWText(ws[0])}
+const gWishNames=()=>[...new Set(G.wish.flatMap(gNames))];
 function gValid(step,list){const names=new Set(list.map(x=>x.c.name));
   if(step>=2&&!list.length)return false;
   if(step>=3&&(!G.wants.length||G.wants.some(w=>gNames(w).some(n=>!names.has(n)))))return false;
-  if(step>=6&&(!G.c||!names.has(G.c)))return false;
-  if(step>=7&&G.hasDraw===null)return false;
+  if(step>=6&&(!G.wish.length||G.wish.some(w=>gNames(w).some(n=>!names.has(n)))))return false;
+  if(step===7&&G.hasDraw===null)return false;
   return true}
-// Categories: each named card on its own, then C (the step-5 card), draw-card groups, everything else
-// Categories, in this order: your listed cards that don't draw, the step-5 card (if it isn't on your list),
-// draw-card groups (a listed draw card gets a group of its own, never bottomed), everything else.
-function gCats(list,named,cN){
-  const isD=c=>G.hasDraw!==0&&eRole(c)==='d'&&eDraws(c)>0,byN=new Map(list.map(x=>[x.c.name,x])),nset=new Set(named);
-  const plain=named.filter(n=>{const x=byN.get(n);return !(x&&isD(x.c))}),k=plain.length;
-  const idx=new Map(plain.map((n,i)=>[n,i])),hasC=!!cN&&!nset.has(cN);let N=0,C=0;const nc=Array(k).fill(0),g=new Map();
-  for(const {c,w} of list){N+=w;
-    if(idx.has(c.name))nc[idx.get(c.name)]+=w;else if(hasC&&c.name===cN)C+=w;
-    else if(isD(c)){const d=eDraws(c),cc=eCost(c),t=eTurn(c),own=nset.has(c.name),key=own?'n:'+c.name:d+'|'+cc+'|'+t;
-      const x=g.get(key)||{k:0,d,c:cc,t,names:[],named:own};x.k+=w;x.names.push(c.name);g.set(key,x)}}
-  const D=[...g.values()].sort((a,b)=>a.c-b.c||a.d-b.d),d0=k+(hasC?1:0);
+// Categories, in order: wishlist cards (targets), your step-2 cards that aren't targets and don't draw,
+// draw-card groups (a step-2 draw card gets its own group and is never bottomed), everything else.
+function gCats(list,named,tw,useDraw){
+  const byN=new Map(list.map(x=>[x.c.name,x])),nset=new Set(named),tset=new Set(tw.flat());
+  const isD=c=>useDraw&&G.hasDraw!==0&&eRole(c)==='d'&&eDraws(c)>0,cw=n=>(byN.get(n)||{w:0}).w;
+  const q=tw.length,p2=named.filter(n=>!tset.has(n)&&!(byN.get(n)&&isD(byN.get(n).c))),k=p2.length;
+  const idx=new Map();tw.forEach((cl,i)=>cl.forEach(n=>idx.set(n,i)));p2.forEach((n,i)=>idx.set(n,q+i));
+  let N=0,O=0;const g=new Map();
+  for(const {c,w} of list){N+=w;if(idx.has(c.name))continue;
+    if(isD(c)){const d=eDraws(c),cc=eCost(c),t=eTurn(c),own=nset.has(c.name),key=own?'n:'+c.name:d+'|'+cc+'|'+t;
+      const x=g.get(key)||{k:0,d,c:cc,t,names:[],named:own};x.k+=w;x.names.push(c.name);g.set(key,x)}else O+=w}
+  const D=[...g.values()].sort((a,b)=>a.c-b.c||a.d-b.d),d0=q+k;
   D.forEach((x,j)=>{if(x.named)idx.set(x.names[0],d0+j)});
-  const O=N-nc.reduce((s,x)=>s+x,0)-C-D.reduce((s,x)=>s+x.k,0);
-  return {N,k,nc,C,hasC,D,O,idx,d0}}
+  return {N,q,k,m:D.length,d0,D,O,idx,tw,init:[...tw.map(cl=>cl.reduce((a,n)=>a+cw(n),0)),...p2.map(cw),...D.map(x=>x.k),O]}}
 function gComps(counts,n){const out=[],tot=counts.reduce((a,b)=>a+b,0),den=binom(tot,n),cur=[];
   (function rec(i,left,pr){if(i===counts.length-1){if(left<=counts[i]){cur[i]=left;out.push([cur.slice(),pr*binom(counts[i],left)/den])}return}
     for(let h=0;h<=Math.min(counts[i],left);h++){cur[i]=h;rec(i+1,left-h,pr*binom(counts[i],h))}})(0,n,1);return out}
-// condition over a hand of category counts: any of the given wants satisfied
+// does a hand (category counts) contain one of these wants
 function gOkFn(cat,wants){return h=>wants.some(w=>w.kind==='both'?(w.b===w.a[0]?h[cat.idx.get(w.b)]>=2:h[cat.idx.get(w.a[0])]>0&&h[cat.idx.get(w.b)]>0):w.a.some(n=>h[cat.idx.get(n)]>0))}
-// every opening hand: [counts, probability, cards bottomed]. Mulligan hunts the same condition, bottoming only "other" cards.
+// every opening hand: [counts, probability, cards bottomed, draw cards bottomed]. The mulligan sends away
+// other cards first, then draw cards not on your list; never wishlist or step-2 cards.
 function gHands(cat,ok,mull){
-  const init=[...cat.nc,...(cat.hasC?[cat.C]:[]),...cat.D.map(x=>x.k),cat.O],O=init.length-1,out=[];
-  const d0=cat.k+(cat.hasC?1:0),m=cat.D.length;
+  const init=cat.init,Oi=init.length-1,d0=cat.d0,m=cat.m,out=[];
   for(const [h,p] of gComps(init,4)){
-    const spare=h[O]+h.slice(d0,d0+m).reduce((a,b,j)=>a+(cat.D[j].named?0:b),0);
-    if(!mull||ok(h)||!spare){out.push([h,p,0,null]);continue}
+    const spare=h[Oi]+h.slice(d0,d0+m).reduce((a,b,j)=>a+(cat.D[j].named?0:b),0);
+    if(!mull||ok(h)||!spare){out.push([h,p,0,Array(m).fill(0)]);continue}
     const b=Math.min(2,spare),hb=h.slice(),gone=Array(m).fill(0);let left=b;
-    const t=Math.min(left,hb[O]);hb[O]-=t;left-=t;
+    const t=Math.min(left,hb[Oi]);hb[Oi]-=t;left-=t;
     for(let j=m-1;j>=0&&left>0;j--){if(cat.D[j].named)continue;const x=Math.min(left,hb[d0+j]);hb[d0+j]-=x;gone[j]+=x;left-=x}
     const rem=init.map((c,i)=>c-h[i]);
     for(const [h2,p2] of gComps(rem,b)){const hh=hb.map((x,i)=>x+h2[i]);out.push([hh,p*p2,b,gone])}}
   return out}
-function gOpen(list,wants,mull){const named=[...new Set(wants.flatMap(gNames))],cat=gCats(list,named,''),ok=gOkFn(cat,wants);
+function gOpen(list,wants,mull){const named=[...new Set(wants.flatMap(gNames))],cat=gCats(list,named,[],true),ok=gOkFn(cat,wants);
   return gHands(cat,ok,mull).reduce((s,[h,p])=>s+(ok(h)?p:0),0)}
-const gCC=new Map();
-// how: 'top' = draw 1 a turn, draw cards never cast; 'deep' = spend each turn's Energy on draw cards
-function gCond(list,how,bonus){
-  const wants=gCondWants(),key=JSON.stringify([how,bonus||0,G.hold,wants,G.mull,G.c,G.hasDraw,G.keep,S.eseat,[...EROLE],[...EDRAWS],[...ECOST],list.map(x=>[x.c.name,x.w])]);if(gCC.has(key))return gCC.get(key);
-  const named=[...new Set(wants.flatMap(gNames))],cat=gCats(list,named,G.c),okM=gOkFn(cat,wants),T=8,m=cat.D.length,d0=cat.d0;
-  // where the step-5 card sits: its own category, a listed card ("another copy"), or a listed draw card
-  const cIn=!cat.hasC,cPos=cIn?cat.idx.get(G.c):cat.k,cTot=(list.find(x=>x.c.name===G.c)||{w:0}).w;
-  const cG=cIn&&cPos>=d0?cPos-d0:-1; // a listed draw card you want another copy of: its copies are the target, not cast
-  const req=cat.D.map(x=>{if(x.named)return 'any';const v=G.hold[x.d+'|'+x.c+'|'+x.t];return v===undefined?'any':v});
+// does a seen-count vector over wishlist cards satisfy an item
+function gItemOk(w,ix,s){return w.kind==='both'?(w.b===w.a[0]?s[ix.get(w.b)]>=2:s[ix.get(w.a[0])]>0&&s[ix.get(w.b)]>0):w.a.some(n=>s[ix.get(n)]>0)}
+const gMiscArr=()=>[...Array(8)].map((_,i)=>G.misc.reduce((a,x)=>a+(x.mode==='each'?(i+1>=x.t?x.k:0):(i+1===x.t?x.k:0)),0));
+const gMiscText=()=>G.misc.map(x=>`${x.src}: ${x.k} card${x.k>1?'s':''} ${x.mode==='each'?`every turn from turn ${x.t}`:`on turn ${x.t}`}`);
+const gWC=new Map();
+// Odds for each wishlist item, at least one, and all, by turn.
+// opt.cond: given your step-2 hand (with your mulligan) or any hand; opt.how: 'top' | 'deep'; opt.bonus: free draws; opt.hold: apply "already holding" filters
+function gWish(list,opt){
+  const wants=opt.cond?gCondWants():[],key=JSON.stringify([opt,wants,G.wish,G.mull,G.hasDraw,G.keep,G.hold,G.misc,S.eseat,[...EROLE],[...EDRAWS],[...ECOST],list.map(x=>[x.c.name,x.w])]);
+  if(gWC.has(key))return gWC.get(key);
+  const named=[...new Set(wants.flatMap(gNames))],nset=new Set(named),deep=opt.how==='deep';
+  // wishlist cards that play exactly the same role (same items, only as "one" or "any", not on your opening-hand list) share a class
+  const cls=new Map();for(const n of gWishNames()){const inB=G.wish.some(w=>w.kind==='both'&&gNames(w).includes(n));
+    const sig=nset.has(n)||inB?'x:'+n:'a:'+G.wish.map((w,i)=>gNames(w).includes(n)?i:'').join(',');(cls.get(sig)||cls.set(sig,[]).get(sig)).push(n)}
+  const tw=[...cls.values()];
+  const cat=gCats(list,named,tw,opt.cond||deep),q=cat.q,m=cat.m,d0=cat.d0,T=8,ix=cat.idx;
+  const okM=wants.length?gOkFn(cat,wants):()=>true;
+  const req=cat.D.map(x=>{if(!opt.hold||x.named)return 'any';const v=G.hold[x.d+'|'+x.c+'|'+x.t];return v===undefined?'any':v});
   const holdOk=h=>req.every((r,j)=>r==='any'||(r===0?h[d0+j]===0:h[d0+j]>=r));
-  let draws=how==='deep'?cat.D.map(x=>({...x})):cat.D.map(x=>({...x,t:99,d:0}));
-  if(cG>=0)draws[cG]={...draws[cG],k:0,d:0,t:99};
-  const memo=new Map();let W=0;const acc=Array(T).fill(0);
-  // the mulligan hunts your list only; "already holding a draw card" just filters the kept hands
-  for(const [h,p,b,gone] of gHands(cat,okM,!!G.mull)){if(!okM(h)||!holdOk(h))continue;W+=p;
-    const inHand=h[cPos],A=cIn?cTot-inHand:cat.C,a=cIn?0:inHand;
-    const hd=h.slice(d0,d0+m),out=(gone||Array(m).fill(0)).slice();if(cG>=0){hd[cG]=0;out[cG]=0}
-    const key2=hd.join('.')+'|'+a+'|'+A+'|'+b+'|'+out.join('.');
-    let r=memo.get(key2);
-    if(!r){r=engSolve({N:cat.N,A,B:0,mode:'a',draws,T,spt:1,mull:'none',energy:how==='deep'?{s:S.eseat,keep:G.keep}:null,bonus:bonus||null,start:{hd,a,b:0,seen:4+b,out}});memo.set(key2,r)}
-    if(r)r.forEach((x,i)=>acc[i]+=p*x.hit)}
-  const cond=acc.map(x=>W?x/W:0);
-  const plain=cIn?null:engSolve({N:cat.N,A:cat.C,B:0,mode:'a',draws,T,spt:1,mull:'none',energy:how==='deep'?{s:S.eseat,keep:G.keep}:null,bonus:bonus||null}).map(x=>x.hit);
-  const res={cond,plain,W,cat,cIn,cTot};if(gCC.size>40)gCC.clear();gCC.set(key,res);return res}
+  const draws=deep?cat.D.map(x=>({d:x.d,c:x.c,t:x.t})):[];
+  const nI=G.wish.length,item=[...Array(T)].map(()=>Array(nI).fill(0)),any=Array(T).fill(0),all=Array(T).fill(0);
+  let W=0;const hcOn=tw.map(cl=>opt.cond&&nset.has(cl[0])); // a listed card on the wishlist: only another copy counts
+  const engM=new Map(),hM=new Map(),q1=q;
+  // chance that x more non-draw cards, from a pool of ND holding remT wishlist copies, satisfy each item
+  function H(remT,ND,x,have){const key=remT.join('.')+'|'+ND+'|'+x+'|'+have.join('.');let v=hM.get(key);if(v)return v;
+    v=new Float64Array(nI+2);const Oo=ND-remT.reduce((a,b)=>a+b,0),den=binom(ND,x),n=new Array(q1),s=new Array(q1);
+    (function rec(i,used,w){if(i===q1){const rest=x-used;if(rest<0||rest>Oo)return;const pr=w*binom(Oo,rest)/den;if(!pr)return;
+        for(let j=0;j<q1;j++)s[j]=have[j]+n[j];let a1=false,aA=true;
+        for(let j=0;j<nI;j++){if(gItemOk(G.wish[j],ix,s)){v[j]+=pr;a1=true}else aA=false}
+        if(a1)v[nI]+=pr;if(aA)v[nI+1]+=pr;return}
+      for(let c=0;c<=Math.min(remT[i],x-used);c++){n[i]=c;rec(i+1,used+c,w*binom(remT[i],c))}})(0,0,1);
+    hM.set(key,v);return v}
+  for(const [h,p,b,gone] of gHands(cat,okM,opt.cond&&!!G.mull)){if(!okM(h)||!holdOk(h))continue;W+=p;
+    const remT=tw.map((_,i)=>cat.init[i]-h[i]),left=cat.N-4-b,have=tw.map((_,i)=>hcOn[i]?0:h[i]);
+    const remD=deep?cat.D.map((x,j)=>x.k-h[d0+j]-gone[j]):[],hd=deep?h.slice(d0,d0+m):[],ND=left-remD.reduce((a,b)=>a+b,0);
+    const ek=remD.join('.')+'|'+hd.join('.')+'|'+ND;let rows=engM.get(ek);
+    if(!rows){rows=engX({rem:[...remD,ND],hd,draws,T,energy:deep?{s:S.eseat,keep:G.keep}:null,bonus:opt.bonus||null,extra:deep?gMiscArr():null});engM.set(ek,rows)}
+    rows.forEach((M,t)=>{for(const [x,px] of M){const v=H(remT,ND,x,have),w=p*px;for(let j=0;j<nI;j++)item[t][j]+=w*v[j];any[t]+=w*v[nI];all[t]+=w*v[nI+1]}})}
+  const nm=v=>W?v/W:0;
+  const res={item:item.map(r=>r.map(nm)),any:any.map(nm),all:all.map(nm),W,cat};
+  if(gWC.size>60)gWC.clear();gWC.set(key,res);return res}
+const gM=(res,t)=>G.wish.length<2?res.item[t][0]:G.wjoint?res.any[t]:res.item[t][G.wf];
+const gMs=res=>res.any.map((_,t)=>gM(res,t));
+function gMName(){const st=new Set(gCondWants().flatMap(gNames));const tx1=w=>(gNames(w).some(n=>st.has(n))?'another ':'')+gWText(w);
+  return G.wish.length<2?tx1(G.wish[0]):G.wjoint?'at least one thing on your wishlist':tx1(G.wish[G.wf])}
 function gTurns(){return `<div class="gturns">${[2,3,4,5,6,7,8].map(t=>`<button type="button" data-gt="${t}" aria-pressed="${G.t===t}">Turn ${t}</button>`).join('')}</div>`}
 function gBars(v,ref){return `<div class="bars" role="img" aria-label="Chance by each turn">${v.map((x,i)=>i===0?'':`<div class="bar${i+1===G.t?' sel':''}"><span class="t">Turn ${i+1}</span><div class="rail"><div class="fill" style="width:${(x*100).toFixed(2)}%"></div>${ref?`<div class="ref" style="left:calc(${(ref[i]*100).toFixed(2)}% - 1px);background:var(--loss)"></div>`:''}</div><span class="v">${pct(x)}</span></div>`).join('')}</div>`}
-function gProg(list){const L=['Your deck','What you want','Your seat','Opening hand','Next card','Your card draw','Dig deep'];
+function gWJoint(){return G.wish.length<2?'':`<label class="chk" style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 14px"><input type="checkbox" id="g-wjoint"${G.wjoint?' checked':''}> <span><b>Joint:</b> show the odds of getting <b>at least one</b> thing on your wishlist. Leave it blank to see each one on its own.</span></label>`}
+// joint checkbox, and when it's blank a picker for which item the chart follows
+function gHead(){if(G.wish.length<2)return '';
+  return gWJoint()+(G.wjoint?'':`<p><b>Chart and headline for:</b></p><div class="gturns">${G.wish.map((w,i)=>`<button type="button" data-gwf="${i}" aria-pressed="${G.wf===i}">${esc(gWText(w))}</button>`).join('')}</div>`)}
+function gItemTable(res,ref,refName,name){const n=G.wish.length,cols=[...G.wish.map((w,i)=>[esc(gWText(w)),t=>res.item[t][i],r=>r.item[G.t-1][i]]),...(n>1?[['At least one',t=>res.any[t],r=>r.any[G.t-1]],['All of them',t=>res.all[t],r=>r.all[G.t-1]]]:[])];
+  if(ref)return `<div class="scroll"><table class="hy"><thead><tr><th>By turn ${G.t}</th><th>${refName}</th><th>${name}</th><th>Gained</th></tr></thead><tbody>${cols.map(([l,_,f])=>`<tr><td>${l}</td><td>${pct(f(ref))}</td><td>${pct(f(res))}</td><td class="plus">+${((f(res)-f(ref))*100).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="scroll"><table class="hy"><thead><tr><th>Turn</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${res.any.map((_,t)=>t===0?'':`<tr${t+1===G.t?' style="font-weight:700"':''}><td>${t+1}</td>${cols.map(c=>`<td>${pct(c[1](t))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+function gProg(list){const L=['Your deck','What you want','Your seat','Opening hand','Wishlist','Your card draw','Dig deep','Just draw'];
   $('g-prog').innerHTML=L.map((l,i)=>`<li><button type="button" data-gs="${i+1}"${G.step===i+1?' aria-current="step"':''}${gValid(i+1,list)?'':' disabled'}>${i+1}. ${l}</button></li>`).join('')}
 function gNav(back,next,label,ok){return `<div class="gnav">${back?`<button type="button" class="btn" data-gs="${back}">Back</button>`:'<span></span>'}${next?`<button type="button" class="btn go" data-gs="${next}"${ok?'':' disabled'}>${label}</button>`:''}</div>`}
 function gJointBox(){return G.wants.length<2?'':`<label class="chk" style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 14px"><input type="checkbox" id="g-joint"${G.joint?' checked':''}> <span><b>Joint:</b> show the odds of getting <b>at least one</b> of these. Leave it blank to see each one on its own.</span></label>`}
+// the item editor used by step 2 (p='') and the wishlist (p='w')
+function gEditor(list,e,p,listed){const K=(k,t,d)=>`<button type="button" class="gopt" data-g${p}k="${k}" aria-pressed="${e.kind===k}"><b>${t}</b><span>${d}</span></button>`;
+  const lab=(c,w)=>listed&&listed.has(c.name)?`Another copy of ${esc(c.name)} (${w} cop${w>1?'ies':'y'} in your deck)`:`${esc(c.name)} (${w} cop${w>1?'ies':'y'})`;
+  const opt=cur=>list.map(({c,w})=>`<option value="${esc(c.name)}"${c.name===cur?' selected':''}>${lab(c,w)}</option>`).join('');
+  let h=`<div class="gopts">${K('one','One card','A specific card.')}${K('any','Any card from a group','Any one of several cards.')}${K('both','Two cards together','One of each of two cards, like a combo. Pick the same card twice for 2 copies.')}</div>`;
+  if(e.kind==='one')h+=`<label for="g-${p}a1"><b>Which card?</b></label><select id="g-${p}a1"><option value="">Choose a card</option>${opt(e.a[0])}</select>`;
+  else if(e.kind==='any')h+=`<p>Tick every card that counts. Any one of them is a success.</p><div class="gpick">${list.map(({c,w})=>`<label><input type="checkbox" data-g${p}a="${esc(c.name)}"${e.a.includes(c.name)?' checked':''}> ${listed&&listed.has(c.name)?'Another '+esc(c.name):esc(c.name)}<span class="w">${w}× · ${c.energy} Energy</span></label>`).join('')}</div>`;
+  else h+=`<label for="g-${p}a1"><b>First card</b></label><select id="g-${p}a1"><option value="">Choose a card</option>${opt(e.a[0])}</select><label for="g-${p}b1"><b>Second card</b></label><select id="g-${p}b1"><option value="">Choose a card</option>${opt(e.b)}</select>${e.b&&e.b===e.a[0]?(gEdOk(e)?'<p class="gnote">Same card twice means you want 2 copies of it.</p>':'<p class="warn">You only run 1 copy of that card.</p>'):''}`;
+  return h}
 function gRender(){
   const list=gList(),N=list.reduce((s,x)=>s+x.w,0);
   while(G.step>1&&!gValid(G.step,list))G.step--;
+  if(typeof G.wf!=='number'||G.wf>=G.wish.length)G.wf=0;
   gProg(list);let h='';
-  const opt=(cur,skip)=>list.filter(x=>!skip||!skip.has(x.c.name)).map(({c,w})=>`<option value="${esc(c.name)}"${c.name===cur?' selected':''}>${esc(c.name)} (${w} cop${w>1?'ies':'y'})</option>`).join('');
   if(G.step===1){
     h=`<h3>Step 1: Your deck</h3><p>Paste your deck list below and press <b>Load my deck</b>. You can copy it straight from your deck builder, or type one card per line, like <code>3 Kai'Sa, Survivor</code>.</p>
     ${N?`<p class="gok">Deck loaded: ${N} cards.${N!==39?` A Riftbound main deck has 39 (the champion sits outside them), so the odds below are for ${N}.`:''}</p>`:''}
@@ -1946,15 +2020,10 @@ function gRender(){
     ${G.msg?`<p class="gnote">${esc(G.msg)}</p>`:''}
     ${gNav(0,2,'Next: what do you want to draw?',N>0)}`}
   else if(G.step===2){
-    const e=G.ed,K=(k,t,d)=>`<button type="button" class="gopt" data-gk="${k}" aria-pressed="${e.kind===k}"><b>${t}</b><span>${d}</span></button>`;
     h=`<h3>Step 2: What do you want in your opening hand?</h3><p>Your opening hand is the first 4 cards you draw. Add everything you'd be happy to see. You can add as many as you like, and mix the types.</p>`;
     if(G.wants.length)h+=`<div class="gwants">${G.wants.map((w,i)=>`<div class="gw"><span class="w">${gWKind(w)}</span><b>${esc(gWText(w))}</b><button type="button" class="btn" data-grm="${i}" aria-label="Remove ${esc(gWText(w))}">Remove</button></div>`).join('')}</div>`+gJointBox();
-    h+=`<div class="gadd"><p><b>${G.wants.length?'Add another':'Add what you want to see'}</b></p>
-    <div class="gopts">${K('one','One card','A specific card, like your best early play.')}${K('any','Any card from a group','Any one of several cards, like any of your 2-cost units.')}${K('both','Two cards together','One of each of two cards, like a combo. Pick the same card twice for 2 copies.')}</div>`;
-    if(e.kind==='one')h+=`<label for="g-a1"><b>Which card?</b></label><select id="g-a1"><option value="">Choose a card</option>${opt(e.a[0])}</select>`;
-    else if(e.kind==='any')h+=`<p>Tick every card that counts. Having any one of them is a success.</p><div class="gpick">${list.map(({c,w})=>`<label><input type="checkbox" data-ga="${esc(c.name)}"${e.a.includes(c.name)?' checked':''}> ${esc(c.name)}<span class="w">${w}× · ${c.energy} Energy</span></label>`).join('')}</div>`;
-    else h+=`<label for="g-a1"><b>First card</b></label><select id="g-a1"><option value="">Choose a card</option>${opt(e.a[0])}</select><label for="g-b1"><b>Second card</b></label><select id="g-b1"><option value="">Choose a card</option>${opt(e.b)}</select>${e.b&&e.b===e.a[0]?(gEdOk(e)?'<p class="gnote">Same card twice means you want 2 copies of it.</p>':'<p class="warn">You only run 1 copy of that card.</p>'):''}`;
-    h+=`<div><button type="button" class="btn" id="g-addw" style="background:var(--keepbg)"${gEdOk(e)?'':' disabled'}>Add this to my list</button></div></div>`;
+    h+=`<div class="gadd"><p><b>${G.wants.length?'Add another':'Add what you want to see'}</b></p>${gEditor(list,G.ed,'',null)}
+    <div><button type="button" class="btn" id="g-addw" style="background:var(--keepbg)"${gEdOk(G.ed)?'':' disabled'}>Add this to my list</button></div></div>`;
     h+=gNav(1,3,'Next: your seat',gValid(3,list))}
   else if(G.step===3){
     h=`<h3>Step 3: Are you going first or second?</h3><p>Your opening hand is the same either way: 4 cards. The seat matters later. Going second you get 3 runes on your first turn instead of 2, so some cards can be played a turn sooner.</p>
@@ -1972,92 +2041,121 @@ function gRender(){
       if(multi){const ind=1-each.reduce((s,x)=>s*(1-x.p0),1);
         h+=`<p class="gnote">If you treat them as independent, the chance of at least one is 1 − (chance each one misses, multiplied together) = <b>${pct(ind)}</b> keeping your 4. That's only an estimate: your cards come from one deck, so the wants aren't truly independent. Tick <b>Joint</b> above for the exact number.</p>`}}
     h+=`<p class="gnote">A mulligan lets you put up to 2 cards from your opening hand on the bottom of your deck and draw 2 new ones. Here you'd only send away cards that aren't on your list (other cards first, draw cards only if you must), and only when you don't have what you're looking for yet.</p>
-    <p><b>Will you mulligan to look for it?</b> Your answer is used in the next step.</p>
+    <p><b>Will you mulligan to look for it?</b> Your answer is used in the next steps.</p>
     <div class="gopts"><button type="button" class="gopt" data-gm="1" aria-pressed="${!!G.mull}"><b>Yes, mulligan</b><span>Send up to 2 other cards back if it's missing.</span></button><button type="button" class="gopt" data-gm="0" aria-pressed="${!G.mull}"><b>No, keep my 4</b><span>Play whatever I draw.</span></button></div>`;
     const w0=G.wants[0],cw0=nm=>(list.find(x=>x.c.name===nm)||{w:0}).w,n=N,a=cw0(w0.a[0]),b=w0.kind==='both'?cw0(w0.b):0,ka=w0.kind==='any'?w0.a.reduce((s,x)=>s+cw0(x),0):a;
-    const tex=w0.kind==='both'&&w0.b===w0.a[0]?`1-\frac{\binom{${n-a}}{4}+${a}\binom{${n-a}}{3}}{\binom{${n}}{4}}`:w0.kind==='both'?`1-\\frac{\\binom{${n-a}}{4}+\\binom{${n-b}}{4}-\\binom{${n-a-b}}{4}}{\\binom{${n}}{4}}`:`1-\\frac{\\binom{${n-ka}}{4}}{\\binom{${n}}{4}}`;
+    const tex=w0.kind==='both'&&w0.b===w0.a[0]?`1-\\frac{\\binom{${n-a}}{4}+${a}\\binom{${n-a}}{3}}{\\binom{${n}}{4}}`:w0.kind==='both'?`1-\\frac{\\binom{${n-a}}{4}+\\binom{${n-b}}{4}-\\binom{${n-a-b}}{4}}{\\binom{${n}}{4}}`:`1-\\frac{\\binom{${n-ka}}{4}}{\\binom{${n}}{4}}`;
     h+=`<details class="work"><summary>How this is worked out</summary><div style="padding:0 18px 16px"><p class="sub">Count every possible 4-card hand from your ${n} cards, and how many of them have what you want. The share of hands that do is the answer. For ${esc(gWText(w0))}, keeping your 4:</p><div class="tex">${tx(tex+'='+(gOpen(list,[w0],false)*100).toFixed(1)+'\\%',1)}</div><p class="sub">The fraction is the chance that every card misses. <span class="katex">${tx('\\binom{a}{b}')}</span> means "the number of ways to pick b cards from a". With a mulligan, the page also counts every pair of replacement cards you could draw. "Joint" goes through every hand and asks whether any of your wants is in it, so overlaps are never counted twice.</p></div></details>
-    ${gNav(3,5,'Next: what else do you want to draw?',true)}`}
+    ${gNav(3,5,'Next: your wishlist',true)}`}
   else if(G.step===5){
     if(G.t<2)G.t=2;
-    const multi=G.wants.length>1,cw=gCondWants(),used=new Set(cw.flatMap(gNames));
-    const avail=list;if(G.c&&!avail.some(x=>x.c.name===G.c))G.c='';
-    h=`<h3>Step 5: The next card you want</h3>`;
-    if(multi&&!G.joint)h+=`<p><b>Which of your wants should we assume you got?</b> Or tick Joint to assume at least one of them.</p><div class="gopts">${G.wants.map((w,i)=>`<button type="button" class="gopt" data-gf="${i}" aria-pressed="${G.focus===i}"><b>${esc(gWText(w))}</b><span>${gWKind(w)}</span></button>`).join('')}</div>`+gJointBox();
+    const multi=G.wants.length>1,listed=new Set(gCondWants().flatMap(gNames));
+    h=`<h3>Step 5: Your wishlist</h3>`;
+    if(multi&&!G.joint)h+=`<p><b>Which of your opening-hand wants should we assume you got?</b> Or tick Joint to assume at least one of them.</p><div class="gopts">${G.wants.map((w,i)=>`<button type="button" class="gopt" data-gf="${i}" aria-pressed="${G.focus===i}"><b>${esc(gWText(w))}</b><span>${gWKind(w)}</span></button>`).join('')}</div>`+gJointBox();
     else if(multi)h+=gJointBox();
     const tg=esc(gCondText());
-    h+=`<p>Say your opening hand has <b>${tg}</b>${G.mull?' (after a mulligan, if you needed one)':''}. What else do you want to draw, and by which turn?</p>
-    <label for="g-c"><b>The next card you want</b></label><select id="g-c"><option value="">Choose a card</option>${avail.map(({c,w})=>`<option value="${esc(c.name)}"${c.name===G.c?' selected':''}>${used.has(c.name)?`Another copy of ${esc(c.name)} (${w} cop${w>1?'ies':'y'} in your deck)`:`${esc(c.name)} (${w} cop${w>1?'ies':'y'})`}</option>`).join('')}</select>
-    ${G.c&&used.has(G.c)?`<p class="gnote">${esc(gShort(G.c))} is on your list, so this means drawing <b>another copy</b>, beyond the ones in your opening hand.</p>`:''}
-    <p><b>By the end of which of your turns?</b></p>${gTurns()}`;
-    if(G.c){const r=gCond(list,'top'),pc=r.cond[G.t-1],cn=(r.cIn?'another copy of ':'')+esc(gShort(G.c)),pp=r.plain?r.plain[G.t-1]:null;
-      h+=`<p>First, <b>top-decking</b>: you only draw your 1 card a turn and don't cast any draw cards.</p>
-      <div class="gres"><div class="main"><div class="big">${pct(pc)}</div><p>chance you've drawn <b>${cn}</b> by the end of turn ${G.t}, given your opening hand had ${tg}: ${gIn10(pc)}.</p>${gTen(pc)}</div>
+    h+=`<p>Say your opening hand has <b>${tg}</b>${G.mull?' (after a mulligan, if you needed one)':''}. What do you want to draw next? Add as many things as you like: single cards, groups or combos. A card that's already on your opening-hand list means <b>another copy</b>.</p>`;
+    if(G.wish.length)h+=`<div class="gwants">${G.wish.map((w,i)=>`<div class="gw"><span class="w">${gWKind(w)}</span><b>${gNames(w).some(n=>listed.has(n))?'Another ':''}${esc(gWText(w))}</b><button type="button" class="btn" data-gwrm="${i}" aria-label="Remove ${esc(gWText(w))}">Remove</button></div>`).join('')}</div>`;
+    h+=`<div class="gadd"><p><b>${G.wish.length?'Add to your wishlist':'Add the first thing you want to draw'}</b></p>${gEditor(list,G.wed,'w',listed)}
+    <div><button type="button" class="btn" id="g-addwish" style="background:var(--keepbg)"${gEdOk(G.wed)?'':' disabled'}>Add to my wishlist</button></div></div>`;
+    if(G.wish.length){
+      const r=gWish(list,{cond:true,how:'top'}),pc=gM(r,G.t-1),mn=esc(gMName());
+      const plainOk=!gWishNames().some(n=>listed.has(n)),rp=plainOk?gWish(list,{cond:false,how:'top'}):null,pp=rp?gM(rp,G.t-1):null;
+      const multi=G.wish.length>1,T1=G.t-1,another=w=>gNames(w).some(n=>listed.has(n))?'Another ':'';
+      h+=`<p><b>By the end of which of your turns?</b></p>${gTurns()}${gWJoint()}
+      <p>First, <b>top-decking</b>: you only draw your 1 card a turn and don't cast any draw cards.${G.wish.some(w=>w.kind==='both')?' A combo counts once you have drawn both cards by the end of that turn, in any order.':''}</p>`;
+      if(!multi||G.wjoint)h+=`${multi?`<p>The odds of <b>at least one</b> of your ${G.wish.length} wishlist items by the end of turn ${G.t}:</p>`:''}<div class="gres"><div class="main"><div class="big">${pct(pc)}</div><p>chance of <b>${mn}</b> by the end of turn ${G.t}, given your opening hand had ${tg}: ${gIn10(pc)}.</p>${gTen(pc)}</div>
       ${pp===null?'':`<div><div class="big" style="color:var(--mute)">${pct(pp)}</div><p>the same chance if you knew nothing about your opening hand.</p></div>`}</div>
-      <p class="gnote">${pp===null?`Copies already in your hand don't count: only a new copy drawn from the deck does.`:pc<pp-0.0005?`Knowing what's in your hand lowers the odds a little: those cards fill hand slots that could have been ${cn}.`:pc>pp+0.0005?`Knowing your hand raises the odds${G.mull?': the mulligan digs 2 cards deeper':''}.`:'Knowing your hand makes almost no difference here.'}</p>
-      ${gBars(r.cond)}
-      <p class="gnote">You draw 1 card every turn, turn 1 included, in either seat. By the end of turn ${G.t} that's ${4+G.t} cards seen${G.mull?', plus up to 2 from a mulligan':''}.</p>
-      <details class="work"><summary>How this is worked out</summary><div style="padding:0 18px 16px"><p class="sub">The page goes through every opening hand that has ${tg}. For each one it looks at what's left in your deck: ${r.cat.N-4} cards, or ${r.cat.N-6} after a mulligan, since the 2 you bottom won't come back in time. Then it works out the chance that ${cn} turns up in the cards you'll draw. For a hand with no mulligan, by turn ${G.t}:</p>
-      ${(()=>{const cc=r.cIn?r.cTot-1:r.cat.C;return `<div class="tex">${tx(`1-\\frac{\\binom{${r.cat.N-4-cc}}{${G.t}}}{\\binom{${r.cat.N-4}}{${G.t}}}=${((1-binom(r.cat.N-4-cc,G.t)/binom(r.cat.N-4,G.t))*100).toFixed(1)}\\%`,1)}</div>${r.cIn?`<p class="sub">That example holds 1 copy, so ${cc} copies are left in the deck.</p>`:''}`})()}
-      <p class="sub">The answer averages all those hands, weighted by how likely each one is. In statistics this is a conditional probability, worked out with the hypergeometric distribution: drawing from a deck without putting cards back.</p></div></details>`}
-    h+=gNav(4,6,'Next: dig deeper with card draw',!!G.c)}
+      ${multi?'<p class="gnote">This is exact: it checks every hand and every draw, so a game that gets two of your items is only counted once.</p>':''}`;
+      else{h+=`<p>Each wishlist item on its own, by the end of turn ${G.t}, given your opening hand had ${tg}:</p>`+G.wish.map((w,i)=>{const v=r.item[T1][i],vp=rp?rp.item[T1][i]:null;
+          return `<p style="margin-top:6px"><b>${i+1}. ${another(w)}${esc(gWText(w))}</b> <span class="w">${gWKind(w)}</span></p><div class="gres"><div class="main"><div class="big">${pct(v)}</div><p>${gIn10(v)}.</p>${gTen(v)}</div>${vp===null?'':`<div><div class="big" style="color:var(--mute)">${pct(vp)}</div><p>if you knew nothing about your opening hand.</p></div>`}</div>`}).join('');
+        const ind=1-G.wish.reduce((s,_,i)=>s*(1-r.item[T1][i]),1);
+        h+=`<p class="gnote">If you treat them as independent, the chance of at least one is 1 − (chance each one misses, multiplied together) = <b>${pct(ind)}</b>. That's only an estimate: your cards come from one deck, so the items aren't truly independent. Tick <b>Joint</b> above for the exact number.</p>`}
+      h+=`${multi&&!G.wjoint?`<p><b>Chart for:</b></p><div class="gturns">${G.wish.map((w,i)=>`<button type="button" data-gwf="${i}" aria-pressed="${G.wf===i}">${esc(gWText(w))}</button>`).join('')}</div>`:''}
+      ${gBars(gMs(r))}<details class="work"><summary>Turn by turn, every item</summary><div style="padding:0 18px 16px">${gItemTable(r)}</div></details>
+      <p class="gnote">You draw 1 card every turn, turn 1 included, in either seat. By the end of turn ${G.t} that's ${4+G.t} cards seen${G.mull?', plus up to 2 from a mulligan':''}. ${G.wish.length>1?'In the turn-by-turn table, "All of them" needs every item and "At least one" needs any of them. Both are exact.':''}</p>
+      <details class="work"><summary>How this is worked out</summary><div style="padding:0 18px 16px"><p class="sub">The page goes through every opening hand that has ${tg}. For each one it looks at what's left in your deck: ${N-4} cards, or ${N-6} after a mulligan, since the 2 you bottom won't come back in time. Then it follows every way the next cards can come out and counts, for each wishlist card, how many copies you've seen. Copies already in your hand count, except for cards on your opening-hand list, where only another copy counts.</p>
+      <p class="sub">The answer averages all those hands, weighted by how likely each one is. In statistics this is a conditional probability, worked out with the multivariate hypergeometric distribution: drawing from a deck without putting cards back, while tracking several cards at once.</p></div></details>`}
+    h+=`<div class="gnav"><button type="button" class="btn" data-gs="4">Back</button><span style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" data-gs="8"${G.wish.length?'':' disabled'}>Skip the thinking: just draw</button><button type="button" class="btn go" data-gs="6"${G.wish.length?'':' disabled'}>Next: dig deeper with card draw</button></span></div>`}
   else if(G.step===6){
-    const listed=new Set(gCondWants().flatMap(gNames)),cand=list.filter(x=>x.c.name!==G.c);
+    const listed=new Set(gCondWants().flatMap(gNames)),tw=new Set(gWishNames()),cand=list.filter(x=>!tw.has(x.c.name));
     const drawRows=cand.filter(x=>eRole(x.c)==='d'),others=cand.filter(x=>eRole(x.c)!=='d');
     h=`<h3>Step 6: Your card draw</h3><p>Top-decking means you only see 1 new card a turn. Cards that draw more let you dig deeper. <b>Does your deck have cards that draw cards?</b></p>
     <div class="gopts"><button type="button" class="gopt" data-gh="1" aria-pressed="${G.hasDraw===1}"><b>Yes</b><span>Let's check which ones.</span></button><button type="button" class="gopt" data-gh="0" aria-pressed="${G.hasDraw===0}"><b>No</b><span>I'll only top-deck.</span></button></div>`;
     if(G.hasDraw===1){
       h+=`<p><b>Double-check these.</b> The card database marks cards that draw, but not how many cards they draw. Look at each card and fix the numbers. Untick anything that doesn't really draw, or only draws in a situation you won't be in.</p>
-      <div class="scroll"><table class="hy gdraw"><thead><tr><th>Draws?</th><th>Card</th><th>Copies</th><th>Cards it draws</th><th>Energy cost</th><th>First turn</th></tr></thead><tbody>${drawRows.map(({c,w})=>{const n=esc(c.name);return `<tr><td><input type="checkbox" checked data-gdo="${n}" aria-label="${n} draws cards"></td><td>${n}${listed.has(c.name)?' <span class="w">on your list</span>':''}${c.power?` <span class="w">+${c.power} Power</span>`:''}</td><td>${w}</td><td><input type="number" min="1" max="5" step="1" value="${eDraws(c)}" data-gdd="${n}" aria-label="Cards ${n} draws"></td><td><input type="number" min="0" max="12" step="1" value="${eCost(c)}" data-gdc="${n}" aria-label="Energy cost of ${n}"></td><td>Turn ${engFirstTurn(eCost(c),S.eseat)}</td></tr>`}).join('')||`<tr><td colspan="6" style="text-align:left">No draw cards marked yet. Add one below.</td></tr>`}</tbody></table></div>
+      <div class="scroll"><table class="hy gdraw"><thead><tr><th>Draws?</th><th>Card</th><th>Copies</th><th>Cards it draws</th><th>Energy cost</th><th>First turn</th></tr></thead><tbody>${drawRows.map(({c,w})=>{const n=esc(c.name);return `<tr><td><input type="checkbox" checked data-gdo="${n}" aria-label="${n} draws cards"></td><td>${n}${listed.has(c.name)?' <span class="w">on your opening-hand list</span>':''}${c.power?` <span class="w">+${c.power} Power</span>`:''}</td><td>${w}</td><td><input type="number" min="1" max="5" step="1" value="${eDraws(c)}" data-gdd="${n}" aria-label="Cards ${n} draws"></td><td><input type="number" min="0" max="12" step="1" value="${eCost(c)}" data-gdc="${n}" aria-label="Energy cost of ${n}"></td><td>Turn ${engFirstTurn(eCost(c),S.eseat)}</td></tr>`}).join('')||`<tr><td colspan="6" style="text-align:left">No draw cards marked yet. Add one below.</td></tr>`}</tbody></table></div>
       <div class="row"><select id="g-dadd" style="max-width:420px"><option value="">Add another card that draws…</option>${others.map(({c,w})=>`<option value="${esc(c.name)}">${esc(c.name)} (${w}×, ${c.energy} Energy)</option>`).join('')}</select></div>
-      <p class="gnote">Draw cards on your list from step 2 are cast once they're in your hand, so you can start with one and dig with it. ${esc(gShort(G.c))} isn't shown: it's what you're digging for. Power costs aren't counted, so if a card needs Power you won't have early, raise its Energy cost to push it later.</p>
+      <p class="gnote">Draw cards on your opening-hand list are cast once they're in your hand, so you can start with one and dig with it. Cards on your wishlist aren't shown: they're what you're digging for. Power costs aren't counted, so if a card needs Power you won't have early, raise its Energy cost to push it later.</p>
       <label for="g-keep"><b>Energy to keep each turn for your other plays</b></label><select id="g-keep">${[0,1,2,3,4].map(v=>`<option value="${v}"${G.keep===v?' selected':''}>${v===0?'None: spend it all on drawing':v+' Energy'}</option>`).join('')}</select>`}
-    else if(G.hasDraw===0)h+=`<p class="gnote">Then your odds are the top-decking ones from step 5. You can still go to the next step to see them side by side.</p>`;
+    else if(G.hasDraw===0)h+=`<p class="gnote">${G.misc.length?'Then digging comes only from the free draws below.':'Then your odds are the top-decking ones from step 5, unless your legend or a battlefield draws for you (below).'}</p>`;
+    if(G.hasDraw!==null){
+      h+=`<div class="gmisc"><p><b>Free draws from your legend or a battlefield</b></p><p class="gnote">Some legends and battlefields draw you a card, for example when you conquer. These cost no Energy and add to your digging. Add one for each source.</p>
+      ${G.misc.map((x,i)=>`<div class="row gm"><select data-gms="${i}" aria-label="Source">${['Legend','Battlefield','Other'].map(v=>`<option${x.src===v?' selected':''}>${v}</option>`).join('')}</select>
+        <span>draws</span><select data-gmk="${i}" aria-label="Cards drawn">${[1,2,3].map(v=>`<option value="${v}"${x.k===v?' selected':''}>${v} card${v>1?'s':''}</option>`).join('')}</select>
+        <select data-gmm="${i}" aria-label="How often"><option value="each"${x.mode==='each'?' selected':''}>every turn from</option><option value="once"${x.mode==='once'?' selected':''}>once, on</option></select>
+        <select data-gmt="${i}" aria-label="Turn">${[1,2,3,4,5,6,7,8].map(v=>`<option value="${v}"${x.t===v?' selected':''}>turn ${v}</option>`).join('')}</select>
+        <button type="button" class="btn" data-gmrm="${i}">Remove</button></div>`).join('')}
+      <div><button type="button" class="btn" id="g-madd">+ Add a free draw (legend, battlefield…)</button></div></div>`}
     h+=gNav(5,7,'Next: see how deep you get',G.hasDraw!==null)}
-  else{
-    const top=gCond(list,'top'),deep=gCond(list,'deep'),cn=(deep.cIn?'another copy of ':'')+esc(gShort(G.c)),tg=esc(gCondText()),pt=top.cond[G.t-1],pd=deep.cond[G.t-1];
-    const gs=deep.cat.D,dn=gs.flatMap(x=>x.names.map(n=>`${esc(gShort(n))} (${x.c} Energy, draws ${x.d})`));
-    const gsH=gs.filter(x=>!x.named);
+  else if(G.step===7){
+    const top=gWish(list,{cond:true,how:'top',hold:true}),deep=gWish(list,{cond:true,how:'deep',hold:true}),mn=esc(gMName()),tg=esc(gCondText()),pt=gM(top,G.t-1),pd=gM(deep,G.t-1);
+    const gs=deep.cat.D,dn=gs.flatMap(x=>x.names.map(n=>`${esc(gShort(n))} (${x.c} Energy, draws ${x.d})`)),gsH=gs.filter(x=>!x.named);
     const holdTxt=gsH.map(x=>{const v=G.hold[x.d+'|'+x.c+'|'+x.t];if(v===undefined||v==='any')return '';const nm=x.names.map(gShort).join(' / ');return v===0?`no ${nm}`:`at least ${v} ${nm}`}).filter(Boolean);
     const holdBox=gsH.length?`<div class="ghold"><p><b>Is a draw card already in your opening hand?</b> You run several copies of each, so you often start with one. Pick what you're holding, or leave "Any hand" to average over every hand.</p>
       <div class="hand">${gsH.map(x=>{const id=x.d+'|'+x.c+'|'+x.t,v=G.hold[id]===undefined?'any':G.hold[id];return `<label><span>${esc(x.names.map(gShort).join(' / '))} <span class="w">${x.k} cop${x.k>1?'ies':'y'} · draws ${x.d} · ${x.c} Energy</span></span><select data-ghd="${id}">${[['any','Any hand'],[0,'None'],...[1,2,3].filter(n=>n<=Math.min(x.k,4)).map(n=>[n,'At least '+n])].map(([val,lab])=>`<option value="${val}"${String(v)===String(val)?' selected':''}>${lab}</option>`).join('')}</select></label>`}).join('')}</div></div>`:'';
-    h=`<h3>Step 7: Dig deep</h3><p>Now you spend each turn's Energy on your draw cards${G.keep?`, keeping ${G.keep} Energy for other plays`:''}, to see as many cards as you can. Given your opening hand had <b>${tg}</b>${holdTxt.length?` and <b>${esc(holdTxt.join(', '))}</b>`:''}, the chance of finding <b>${cn}</b> by the end of turn:</p>${gTurns()}${holdBox}
+    h=`<h3>Step 7: Dig deep</h3><p>Now you spend each turn's Energy on your draw cards${G.keep?`, keeping ${G.keep} Energy for other plays`:''}, to see as many cards as you can. Given your opening hand had <b>${tg}</b>${holdTxt.length?` and <b>${esc(holdTxt.join(', '))}</b>`:''}, the chance of <b>${mn}</b> by the end of turn:</p>${gTurns()}${gHead()}${holdBox}
     ${deep.W<=0?`<p class="warn">No opening hand of 4 cards fits all of that. Ask for fewer cards in hand.</p>`:''}
-    <div class="gres"><div class="main"><div class="big">${pct(pd)}</div><p>digging with your draw cards: ${gIn10(pd)}.</p>${gTen(pd)}</div><div><div class="big" style="color:var(--mute)">${pct(pt)}</div><p>top-decking.</p>${gTen(pt)}</div></div>
-    <p>${gs.length?`Digging adds <b>${((pd-pt)*100).toFixed(1)} points</b> by turn ${G.t}.`:'With no draw cards marked, digging and top-decking are the same.'}</p>
+    <div class="gres"><div class="main"><div class="big">${pct(pd)}</div><p>digging with your ${G.misc.length?(gs.length?'draw cards and free draws':'free draws'):'draw cards'}: ${gIn10(pd)}.</p>${gTen(pd)}</div><div><div class="big" style="color:var(--mute)">${pct(pt)}</div><p>top-decking.</p>${gTen(pt)}</div></div>
+    <p>${gs.length||G.misc.length?`Digging adds <b>${((pd-pt)*100).toFixed(1)} points</b> by turn ${G.t}.`:'With no draw cards or free draws marked, digging and top-decking are the same.'}${G.misc.length?` Free draws counted: ${esc(gMiscText().join('; '))}.`:''}</p>
     <div class="legend" aria-hidden="true"><span><i class="pip k"></i>Digging</span><span><i style="display:inline-block;width:3px;height:14px;background:var(--loss)"></i>Top-decking</span></div>
-    ${gBars(deep.cond,top.cond)}
-    <div class="scroll"><table class="hy"><thead><tr><th>Turn</th><th>Energy</th><th>Top-decking</th><th>Digging</th><th>Gained</th></tr></thead><tbody>${deep.cond.map((v,i)=>i===0?'':`<tr${i+1===G.t?' style="font-weight:700"':''}><td>${i+1}</td><td>${Math.min(12,2*(i+1)+S.eseat)}</td><td>${pct(top.cond[i])}</td><td>${pct(v)}</td><td class="plus">+${((v-top.cond[i])*100).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>
-    <div class="gfree"><h4>Too much thinking? What if you just got free draws?</h4>
-      <p>Forget costs and card text. Press the button and you draw that many extra cards, free, on the turn you pick. It's on top of digging with your draw cards.</p>
-      <div class="row"><button type="button" class="btn go" id="g-free">Give me a free draw</button>${G.free?`<button type="button" class="btn" id="g-free0">Take them back</button>`:''}
-      <label style="display:flex;gap:8px;align-items:center">They arrive on <select id="g-freeT" style="width:auto">${[1,2,3,4,5,6,7,8].map(t=>`<option value="${t}"${G.freeT===t?' selected':''}>turn ${t}</option>`).join('')}</select></label></div>
-      ${G.free?(()=>{const fr=gCond(list,'deep',{t:G.freeT,k:G.free}),pf=fr.cond[G.t-1];
-        return G.freeT>G.t?`<p class="gnote">Your ${G.free} free draw${G.free>1?'s':''} arrive on turn ${G.freeT}, after turn ${G.t}, so they don't help yet. Pick an earlier turn.</p>`
-        :`<div class="gres"><div class="main"><div class="big">${pct(pf)}</div><p>with <b>${G.free} free draw${G.free>1?'s':''}</b> on turn ${G.freeT}: ${gIn10(pf)}. That's <b>+${((pf-pd)*100).toFixed(1)} points</b> over digging alone.</p>${gTen(pf)}</div></div>
-        <p class="gnote">Each free draw is worth about ${((pf-pd)*100/G.free).toFixed(1)} points here. Use it to judge a real card: a card that draws 1 is worth at most that, and less if it costs Energy you'd rather spend or comes later.</p>`})():''}
-    </div>
-    <details class="work"><summary>How digging works</summary><div style="padding:0 18px 16px"><p class="sub">Each turn you draw your 1 card, then spend that turn's Energy (${S.eseat?'3 on turn 1, then 2 more each turn':'2 on turn 1, then 2 more each turn'}, up to 12${G.keep?`, minus the ${G.keep} you keep`:''}) on draw cards in your hand, biggest draw first, cheaper first when two draw the same. If a draw card draws another draw card and you still have the Energy, you cast that one too, so draws can chain in one turn. Your draw cards: ${dn.join(', ')||'none'}.</p>
-    <p class="sub">The page follows every possible order of your deck exactly, turn by turn: what's left in it, which draw cards are in your hand, and how much Energy you have left. That's a Markov chain built on the hypergeometric distribution. Nothing is simulated.</p></div></details>
-    <div class="gnav"><button type="button" class="btn" data-gs="6">Back</button><span style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" id="g-restart">Start over with a new question</button><button type="button" class="btn" id="g-full">Open the full calculator</button></span></div>`}
+    ${gBars(gMs(deep),gMs(top))}
+    <div class="scroll"><table class="hy"><thead><tr><th>Turn</th><th>Energy</th><th>Top-decking</th><th>Digging</th><th>Gained</th></tr></thead><tbody>${deep.any.map((_,i)=>i===0?'':`<tr${i+1===G.t?' style="font-weight:700"':''}><td>${i+1}</td><td>${Math.min(12,2*(i+1)+S.eseat)}</td><td>${pct(gM(top,i))}</td><td>${pct(gM(deep,i))}</td><td class="plus">+${((gM(deep,i)-gM(top,i))*100).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>
+    ${G.wish.length>1?gItemTable(deep,top,'Top-decking','Digging'):''}
+    <details class="work"><summary>How digging works</summary><div style="padding:0 18px 16px"><p class="sub">Each turn you draw your 1 card, then spend that turn's Energy (${S.eseat?'3 on turn 1, then 2 more each turn':'2 on turn 1, then 2 more each turn'}, up to 12${G.keep?`, minus the ${G.keep} you keep`:''}) on draw cards in your hand, biggest draw first, cheaper first when two draw the same. Every copy counts: if a draw card draws another draw card and you still have the Energy, you cast that one too, so draws can chain in one turn. Your draw cards: ${dn.join(', ')||'none'}.${G.misc.length?` Free draws from your legend or battlefields come with your normal draw, before you spend Energy: ${esc(gMiscText().join('; '))}.`:''}</p>
+    <p class="sub">The page follows every possible order of your deck exactly, turn by turn: what's left in it, which draw cards are in your hand, how much Energy you have left, and how many copies of each wishlist card you've seen. That's a Markov chain built on the hypergeometric distribution. Nothing is simulated.</p></div></details>
+    <div class="gnav"><button type="button" class="btn" data-gs="6">Back</button><span style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" data-gs="8">Skip the thinking: just draw</button><button type="button" class="btn" id="g-restart">Start over with a new question</button><button type="button" class="btn" id="g-full">Open the full calculator</button></span></div>`}
+  else{
+    const f=G.ff,mine=f.hand==='mine',mn=esc(gMName()),tg=esc(gCondText());
+    const base=gWish(list,{cond:mine,how:'top'}),fr=f.k?gWish(list,{cond:mine,how:'top',bonus:{t:f.t,k:f.k}}):base,pb=gM(base,G.t-1),pf=gM(fr,G.t-1);
+    h=`<h3>Step 8: Just draw</h3><p>Too much thinking? Forget costs, card text and draw cards. Pick a number of extra cards, the turn you draw them, and which hands to count, and see what happens to the odds of <b>${mn}</b>.</p>
+    <div class="gfree"><div class="row" style="align-items:center"><span><b>Draw</b></span>
+      <span class="gstep"><button type="button" class="btn" data-gfk="-1" aria-label="One fewer">−</button><b style="min-width:2ch;text-align:center;font-size:22px">${f.k}</b><button type="button" class="btn" data-gfk="1" aria-label="One more">+</button></span>
+      <span><b>extra card${f.k===1?'':'s'} on</b></span><select id="g-ffT" style="width:auto">${[1,2,3,4,5,6,7,8].map(t=>`<option value="${t}"${f.t===t?' selected':''}>turn ${t}</option>`).join('')}</select></div>
+      <div class="gopts"><button type="button" class="gopt" data-gfh="any" aria-pressed="${!mine}"><b>Any hand</b><span>Count every opening hand, no mulligan.</span></button><button type="button" class="gopt" data-gfh="mine" aria-pressed="${mine}"><b>My opening hand</b><span>Only hands with ${tg}${G.mull?', after your mulligan':''}.</span></button></div></div>
+    <p><b>Odds by the end of turn:</b></p>${gTurns()}${gHead()}
+    ${f.t>G.t&&f.k?`<p class="gnote">Your extra cards come on turn ${f.t}, after turn ${G.t}, so they don't help yet.</p>`:''}
+    <div class="gres"><div class="main"><div class="big">${pct(pf)}</div><p>with <b>${f.k} extra card${f.k===1?'':'s'}</b> on turn ${f.t}: ${gIn10(pf)}.</p>${gTen(pf)}</div><div><div class="big" style="color:var(--mute)">${pct(pb)}</div><p>just your 1 card a turn.</p>${gTen(pb)}</div></div>
+    <p>${f.k?`That's <b>+${((pf-pb)*100).toFixed(1)} points</b>, about ${((pf-pb)*100/f.k).toFixed(1)} per extra card. A real card that draws 1 is worth at most that, and less once it costs Energy or comes later.`:'Add some extra cards to compare.'}</p>
+    <div class="legend" aria-hidden="true"><span><i class="pip k"></i>With extra cards</span><span><i style="display:inline-block;width:3px;height:14px;background:var(--loss)"></i>Just 1 a turn</span></div>
+    ${gBars(gMs(fr),gMs(base))}
+    ${G.wish.length>1?gItemTable(fr,base,'1 a turn','With extra cards'):''}
+    <p class="gnote">${mine?`Counting only opening hands with ${tg}.`:'Counting every opening hand you could draw, with no mulligan.'} Nothing else in your deck is cast. This step ignores your card-draw settings.</p>
+    <div class="gnav"><button type="button" class="btn" data-gs="5">Back to your wishlist</button><span style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" id="g-restart">Start over with a new question</button></span></div>`}
   $('g-body').innerHTML=h;
 }
 $('g-prog').addEventListener('click',e=>{const b=e.target.closest('[data-gs]');if(b&&!b.disabled){G.step=+b.dataset.gs;gRender()}});
 $('g-body').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
   if(d.gs){G.step=+d.gs;gRender();$('g-body').scrollIntoView({block:'nearest'});return}
   if(d.gk){if(G.ed.kind!==d.gk){G.ed.kind=d.gk;G.ed.a=G.ed.a.slice(0,d.gk==='any'?99:1)}gRender();return}
+  if(d.gwk){if(G.wed.kind!==d.gwk){G.wed.kind=d.gwk;G.wed.a=G.wed.a.slice(0,d.gwk==='any'?99:1)}gRender();return}
   if(d.grm!==undefined){G.wants.splice(+d.grm,1);G.focus=0;gRender();return}
+  if(d.gwrm!==undefined){G.wish.splice(+d.gwrm,1);G.wf=0;gRender();return}
   if(d.gf!==undefined){G.focus=+d.gf;gRender();return}
+  if(d.gwf!==undefined){G.wf=+d.gwf;gRender();return}
   if(b.id==='g-addw'){const e2=G.ed;if(!gEdOk(e2))return;G.wants.push({kind:e2.kind,a:e2.a.slice(),b:e2.kind==='both'?e2.b:''});G.ed={kind:e2.kind,a:[],b:''};gRender();return}
+  if(b.id==='g-addwish'){const e2=G.wed;if(!gEdOk(e2))return;G.wish.push({kind:e2.kind,a:e2.a.slice(),b:e2.kind==='both'?e2.b:''});G.wed={kind:e2.kind,a:[],b:''};gRender();return}
   if(d.gseat!==undefined){S.eseat=+d.gseat;save();gRender();return}
   if(d.gm!==undefined){G.mull=+d.gm;gRender();return}
   if(d.gt){G.t=+d.gt;gRender();return}
   if(d.gh!==undefined){G.hasDraw=+d.gh;gRender();return}
-  if(b.id==='g-free'){G.free=Math.min(10,G.free+1);gRender();return}
-  if(b.id==='g-free0'){G.free=0;gRender();return}
+  if(b.id==='g-madd'){G.misc.push({src:'Legend',k:1,mode:'each',t:2});gRender();return}
+  if(d.gmrm!==undefined){G.misc.splice(+d.gmrm,1);gRender();return}
+  if(d.gfk){G.ff.k=Math.max(0,Math.min(10,G.ff.k+(+d.gfk)));gRender();return}
+  if(d.gfh){G.ff.hand=d.gfh;gRender();return}
   if(b.id==='g-load'){const t=$('g-paste').value.trim();if(!t){G.msg='Paste a list first.';gRender();return}$('kpaste').value=t;$('kload').click();G.msg=$('kmsg')?$('kmsg').textContent:'';gRender();return}
   if(b.id==='g-ex'){$('kpaste').value=CROC_LIST;$('kload').click();G.msg='Loaded the example deck (Renekton, from the Croc Index tab).';gRender();return}
-  if(b.id==='g-restart'){G.step=2;G.wants=[];G.ed={kind:'one',a:[],b:''};G.c='';G.focus=0;gRender();return}
+  if(b.id==='g-restart'){G.step=2;G.wants=[];G.ed={kind:'one',a:[],b:''};G.wish=[];G.wed={kind:'one',a:[],b:''};G.wf=0;G.wjoint=0;G.focus=0;gRender();return}
   if(b.id==='g-full'){S.eguide=0;const ws=gCondWants(),w=ws[0];
     const A=new Set(ws.length>1?ws.flatMap(gNames):(w.kind==='both'?[w.a[0]]:w.a)),B=new Set(ws.length===1&&w.kind==='both'?[w.b]:[]);
     S.emode=B.size?2:0;
@@ -2065,16 +2163,23 @@ $('g-body').addEventListener('click',e=>{const b=e.target.closest('button');if(!
     S.emull=G.mull?3:0;render();window.scrollTo({top:0})}});
 $('g-body').addEventListener('change',e=>{const t=e.target;
   if(t.id==='g-joint'){G.joint=t.checked?1:0;gRender();return}
+  if(t.id==='g-wjoint'){G.wjoint=t.checked?1:0;gRender();return}
   if(t.id==='g-a1'){G.ed.a=t.value?[t.value]:[];gRender()}
   else if(t.id==='g-b1'){G.ed.b=t.value;gRender()}
+  else if(t.id==='g-wa1'){G.wed.a=t.value?[t.value]:[];gRender()}
+  else if(t.id==='g-wb1'){G.wed.b=t.value;gRender()}
   else if(t.dataset.ga){const n=t.dataset.ga;G.ed.a=G.ed.a.filter(x=>x!==n);if(t.checked)G.ed.a.push(n);const ab=$('g-addw');if(ab)ab.disabled=!gEdOk(G.ed)}
-  else if(t.id==='g-c'){G.c=t.value;gRender()}
+  else if(t.dataset.gwa){const n=t.dataset.gwa;G.wed.a=G.wed.a.filter(x=>x!==n);if(t.checked)G.wed.a.push(n);const ab=$('g-addwish');if(ab)ab.disabled=!gEdOk(G.wed)}
   else if(t.dataset.gdo){if(!t.checked){EROLE.set(t.dataset.gdo,'o');gRender()}}
   else if(t.dataset.gdd){const x=parseInt(t.value);if(!isNaN(x))EDRAWS.set(t.dataset.gdd,Math.max(1,Math.min(5,x)));gRender()}
   else if(t.dataset.gdc){const x=parseInt(t.value);if(!isNaN(x)){ECOST.set(t.dataset.gdc,Math.max(0,Math.min(12,x)));ETURN.delete(t.dataset.gdc)}gRender()}
   else if(t.id==='g-dadd'){if(t.value){EROLE.set(t.value,'d');gRender()}}
   else if(t.id==='g-keep'){G.keep=+t.value;gRender()}
-  else if(t.id==='g-freeT'){G.freeT=+t.value;gRender()}
+  else if(t.dataset.gms!==undefined){G.misc[+t.dataset.gms].src=t.value;gRender()}
+  else if(t.dataset.gmk!==undefined){G.misc[+t.dataset.gmk].k=+t.value;gRender()}
+  else if(t.dataset.gmm!==undefined){G.misc[+t.dataset.gmm].mode=t.value;gRender()}
+  else if(t.dataset.gmt!==undefined){G.misc[+t.dataset.gmt].t=+t.value;gRender()}
+  else if(t.id==='g-ffT'){G.ff.t=+t.value;gRender()}
   else if(t.dataset.ghd){const v=t.value;G.hold[t.dataset.ghd]=v==='any'?'any':+v;gRender()}});
 
 const ESEL=new Set();let eSKey='',eSRes=new Map(),eSTok=0;
